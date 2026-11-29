@@ -1,0 +1,317 @@
+import React from "react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { EMOTION_LABELS, emotionColor, pct } from "./api.js";
+
+const AXIS = { fontSize: 11, fill: "var(--ink-2)" };
+
+function shortDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/* A slice too thin to mean anything is not drawn as if it did. */
+export function LowSample({ count, min, what = "posts" }) {
+  return (
+    <div className="lowsample">
+      Not enough data yet to show this honestly — {count} {what} in this slice,
+      and the dashboard hides anything under {min}. It will fill in as
+      collection continues.
+    </div>
+  );
+}
+
+/* Panel 1: the headline. One segmented bar, direct-labelled.
+   A 7-way stacked time series would ask people to tell 7 colours apart at
+   once, which no categorical palette can do accessibly. A single segmented
+   bar only ever puts ADJACENT colours side by side, which is the case the
+   palette was validated for. */
+export function SegmentedBar({ shares, counts, order, minLabelShare = 0.07 }) {
+  return (
+    <>
+      <div
+        className="segbar"
+        role="img"
+        aria-label={order
+          .map((e) => `${EMOTION_LABELS[e]} ${pct(shares[e])}`)
+          .join(", ")}
+      >
+        {order.map((emotion) => {
+          const share = shares[emotion] ?? 0;
+          if (share <= 0) return null;
+          return (
+            <div
+              key={emotion}
+              className="seg"
+              data-emotion={emotion}
+              style={{
+                flexGrow: share,
+                flexBasis: 0,
+                background: emotionColor(emotion),
+              }}
+              title={`${EMOTION_LABELS[emotion]}: ${pct(share)} (${
+                counts[emotion] ?? 0
+              } posts)`}
+            >
+              {share >= minLabelShare ? pct(share) : ""}
+            </div>
+          );
+        })}
+      </div>
+      <div className="seglegend">
+        {order.map((emotion) => (
+          <span className="key" key={emotion}>
+            <span
+              className="swatch"
+              style={{ background: emotionColor(emotion) }}
+            />
+            {EMOTION_LABELS[emotion]} {pct(shares[emotion])}
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/* The table view the contrast warning obliges us to provide. */
+export function DataTable({ order, rows, firstCol = "Emotion" }) {
+  return (
+    <table className="dataview">
+      <thead>
+        <tr>
+          <th>{firstCol}</th>
+          <th>Posts</th>
+          <th>Share</th>
+        </tr>
+      </thead>
+      <tbody>
+        {order.map((key) => (
+          <tr key={key}>
+            <td>{EMOTION_LABELS[key] ?? key}</td>
+            <td>{rows.counts[key] ?? 0}</td>
+            <td>{pct(rows.shares[key])}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function SparkTooltip({ active, payload, label, emotion }) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0].payload;
+  return (
+    <div className="tooltip">
+      <div className="t-title">{shortDate(label)}</div>
+      <div className="t-row">
+        <span className="lab">
+          <span
+            className="swatch"
+            style={{ background: emotionColor(emotion) }}
+          />
+          {EMOTION_LABELS[emotion]}
+        </span>
+        <span className="val">{pct(point.share)}</span>
+      </div>
+      <div className="t-row">
+        <span className="lab">Sample</span>
+        <span className="val">{point.post_count} posts</span>
+      </div>
+    </div>
+  );
+}
+
+/* Panel 2: mood over time, as small multiples.
+   Each panel is a single series, so there is no colour-telling-apart problem
+   and each emotion's own trend is readable instead of being a band whose
+   thickness you have to estimate inside a stack. */
+export function EmotionSmallMultiples({ points, order, minSlice }) {
+  if (!points?.length) {
+    return <LowSample count={0} min={minSlice} what="hours" />;
+  }
+  return (
+    <div className="smallmults">
+      {order.map((emotion) => {
+        const series = points.map((p) => ({
+          t: p.t,
+          share: p.shares?.[emotion] ?? 0,
+          post_count: p.post_count,
+        }));
+        const last = series[series.length - 1];
+        const color = emotionColor(emotion);
+        return (
+          <div className="mult" key={emotion}>
+            <h3>
+              <span className="swatch" style={{ background: color }} />
+              {EMOTION_LABELS[emotion]}
+            </h3>
+            <p className="pct">now {pct(last?.share)}</p>
+            <ResponsiveContainer width="100%" height={92}>
+              <AreaChart
+                data={series}
+                margin={{ top: 2, right: 4, bottom: 0, left: 0 }}
+              >
+                <defs>
+                  <linearGradient
+                    id={`fill-${emotion}`}
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <stop offset="0%" stopColor={color} stopOpacity={0.3} />
+                    <stop offset="100%" stopColor={color} stopOpacity={0.04} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid
+                  stroke="var(--grid)"
+                  vertical={false}
+                  strokeDasharray="0"
+                />
+                <XAxis dataKey="t" hide />
+                {/* One shared 0-max domain would flatten the small emotions;
+                    a per-panel domain would imply they are comparable in
+                    size. 0-60% is a fixed scale wide enough for every
+                    emotion share, so panels stay comparable. */}
+                <YAxis
+                  domain={[0, 0.6]}
+                  width={30}
+                  tickFormatter={(v) => `${Math.round(v * 100)}%`}
+                  tick={AXIS}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  content={<SparkTooltip emotion={emotion} />}
+                  cursor={{ stroke: "var(--axis)", strokeWidth: 1 }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="share"
+                  stroke={color}
+                  strokeWidth={2}
+                  fill={`url(#fill-${emotion})`}
+                  dot={false}
+                  activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--surface)" }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function TopicTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload;
+  return (
+    <div className="tooltip">
+      <div className="t-title">{label}</div>
+      {payload
+        .filter((p) => p.value > 0)
+        .sort((a, b) => b.value - a.value)
+        .map((p) => (
+          <div className="t-row" key={p.dataKey}>
+            <span className="lab">
+              <span className="swatch" style={{ background: p.fill }} />
+              {EMOTION_LABELS[p.dataKey]}
+            </span>
+            <span className="val">{pct(p.value)}</span>
+          </div>
+        ))}
+      <div className="t-row" style={{ marginTop: 5 }}>
+        <span className="lab">Sample</span>
+        <span className="val">{row?.post_count} posts</span>
+      </div>
+    </div>
+  );
+}
+
+/* Panel 3: emotion mix per topic. Horizontal 100% stacked bars - adjacent
+   segments only, 2px gaps, legend plus the table view below. */
+export function TopicBars({ topics, order, labels, minSlice }) {
+  const usable = topics.filter((t) => !t.low_sample);
+  if (!usable.length) {
+    return <LowSample count={topics[0]?.post_count ?? 0} min={minSlice} />;
+  }
+  const data = usable.map((t) => ({
+    topic: labels[t.topic] ?? t.topic,
+    post_count: t.post_count,
+    ...t.shares,
+  }));
+
+  return (
+    <ResponsiveContainer width="100%" height={Math.max(220, data.length * 38)}>
+      <BarChart
+        data={data}
+        layout="vertical"
+        margin={{ top: 4, right: 12, bottom: 4, left: 4 }}
+        barCategoryGap={8}
+      >
+        <CartesianGrid stroke="var(--grid)" horizontal={false} />
+        <XAxis
+          type="number"
+          domain={[0, 1]}
+          tickFormatter={(v) => `${Math.round(v * 100)}%`}
+          tick={AXIS}
+          axisLine={{ stroke: "var(--axis)" }}
+          tickLine={false}
+        />
+        <YAxis
+          type="category"
+          dataKey="topic"
+          width={132}
+          tick={AXIS}
+          axisLine={false}
+          tickLine={false}
+        />
+        <Tooltip content={<TopicTooltip />} cursor={{ fill: "var(--grid)" }} />
+        {order.map((emotion, i) => (
+          <Bar
+            key={emotion}
+            dataKey={emotion}
+            stackId="a"
+            fill={emotionColor(emotion)}
+            // 2px surface gap between segments.
+            stroke="var(--surface)"
+            strokeWidth={2}
+            radius={
+              i === 0
+                ? [4, 0, 0, 4]
+                : i === order.length - 1
+                  ? [0, 4, 4, 0]
+                  : 0
+            }
+          />
+        ))}
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function Legend({ order }) {
+  return (
+    <div className="seglegend">
+      {order.map((emotion) => (
+        <span className="key" key={emotion}>
+          <span
+            className="swatch"
+            style={{ background: emotionColor(emotion) }}
+          />
+          {EMOTION_LABELS[emotion]}
+        </span>
+      ))}
+    </div>
+  );
+}

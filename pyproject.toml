@@ -1,0 +1,37 @@
+[project]
+name = "ai-mood"
+version = "0.1.0"
+description = "Public dashboard of how people talk about AI and superintelligence"
+requires-python = ">=3.12"
+dependencies = [
+  "anthropic>=1.0.0",
+  "psycopg[binary,pool]>=3.2",
+  "httpx>=0.28",
+  "websockets>=14.0",
+  "pydantic>=2.9",
+  "python-dotenv>=1.0",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "emoji>=2.14",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3", "ruff>=0.8"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "classifier"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# Flat layout with several top-level packages; disable auto-discovery.
+packages = ["common", "collectors", "classifier", "aggregator", "api", "scripts"]

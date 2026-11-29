@@ -1,0 +1,386 @@
+/* Design tokens. Light is the default; dark is a selected set of steps from
+   the same ramps, not an automatic inversion. */
+:root {
+  --surface: #ffffff;
+  --plane: #f9f9f9;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+
+  /* Emotion colours: validated steps, see common/config.py. */
+  --e-fear: #6a4ce2;
+  --e-excitement: #f47230;
+  --e-neutral: #00b894;
+  --e-anger: #ec4647;
+  --e-trust: #257de0;
+  --e-resignation: #ee7fac;
+  --e-humor: #f2a600;
+
+  --radius: 10px;
+  --maxw: 1100px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #191919;
+    --plane: #0b0b0b;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+
+    --e-fear: #9887ef;
+    --e-excitement: #e76624;
+    --e-neutral: #00a888;
+    --e-anger: #eb6263;
+    --e-trust: #338ced;
+    --e-resignation: #e24d8b;
+    --e-humor: #d28e05;
+  }
+}
+
+:root[data-theme="dark"] {
+  --surface: #191919;
+  --plane: #0b0b0b;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+
+  --e-fear: #9887ef;
+  --e-excitement: #e76624;
+  --e-neutral: #00a888;
+  --e-anger: #eb6263;
+  --e-trust: #338ced;
+  --e-resignation: #e24d8b;
+  --e-humor: #d28e05;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--plane);
+  color: var(--ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 32px 16px 72px;
+}
+
+header.site {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.sub {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+/* The scope statement is required to be visible, not tucked away. */
+.scope {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--e-trust);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin: 20px 0 28px;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 18px 14px;
+  margin-bottom: 20px;
+}
+
+.card h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0 0 2px;
+}
+
+.card .note {
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  margin: 0 0 16px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.row label {
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+select,
+button.toggle {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+
+/* --- Segmented bar (the headline) --- */
+.segbar {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  /* 2px surface gaps between fills, per the mark spec. */
+  gap: 2px;
+  background: var(--surface);
+}
+
+.segbar .seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Yellow needs dark text to stay legible. */
+.segbar .seg[data-emotion="humor"] {
+  color: #0b0b0b;
+}
+
+.seglegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 14px;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+.seglegend span.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 18px;
+  margin-bottom: 14px;
+}
+
+.hero .big {
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.hero .meta {
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+/* --- Small multiples --- */
+.smallmults {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.mult {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 10px 4px;
+}
+
+.mult h3 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 0 0 1px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mult .pct {
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  margin: 0 0 6px;
+}
+
+/* --- low sample --- */
+.lowsample {
+  border: 1px dashed var(--axis);
+  border-radius: 8px;
+  padding: 14px;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+table.dataview {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  margin-top: 14px;
+}
+
+table.dataview th,
+table.dataview td {
+  text-align: right;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+table.dataview th:first-child,
+table.dataview td:first-child {
+  text-align: left;
+}
+
+table.dataview th {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.tooltip {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 0.82rem;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+}
+
+.tooltip .t-title {
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+
+.tooltip .t-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-content: space-between;
+}
+
+.tooltip .t-row .lab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+.tooltip .t-row .val {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+footer.site {
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  color: var(--ink-2);
+  font-size: 0.84rem;
+}
+
+footer.site h2 {
+  font-size: 0.95rem;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+
+footer.site ul {
+  padding-left: 18px;
+  margin: 8px 0;
+}
+
+footer.site a {
+  color: var(--e-trust);
+}
+
+.statgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin: 10px 0 4px;
+}
+
+.stat .v {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat .k {
+  color: var(--ink-2);
+  font-size: 0.78rem;
+}
+
+.err {
+  background: var(--surface);
+  border: 1px solid var(--e-anger);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 560px) {
+  .wrap {
+    padding: 20px 16px 56px;
+  }
+  .hero .big {
+    font-size: 1.7rem;
+  }
+  .segbar .seg {
+    font-size: 0.7rem;
+  }
+}

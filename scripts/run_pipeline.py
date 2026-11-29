@@ -1,0 +1,155 @@
+"""The hourly pipeline: collect -> classify -> aggregate -> purge.
+
+One process, because Render bills cron jobs per minute with a $1/month minimum
+each, so three jobs cost three times as much as one that does three things.
+
+    python -m scripts.run_pipeline              # everything
+    python -m scripts.run_pipeline --only collect
+    python -m scripts.run_pipeline --skip classify
+
+Failure policy: a collector that fails must not stop the others, and must not
+stop classification of what was already collected. Each stage is isolated, and
+the exit code is non-zero only if every collector failed or a stage that should
+always work (aggregate) broke - so the cron alerts on real breakage and stays
+quiet when one platform's API is briefly down.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import logging
+import sys
+import traceback
+
+from aggregator import build as aggregator
+from classifier import cost
+from classifier import runner as classifier
+from collectors import base, bluesky, hackernews, youtube
+from common.config import settings
+from common.db import close_pool
+
+log = logging.getLogger("pipeline")
+
+COLLECTORS = {
+    "bluesky": bluesky,
+    "hackernews": hackernews,
+    "youtube": youtube,
+}
+
+STAGES = ("collect", "classify", "aggregate", "purge")
+
+
+def stage_collect(hours_back: int) -> dict:
+    """Run every collector. One failure does not stop the rest."""
+    st = settings()
+    since = dt.datetime.now(dt.UTC) - dt.timedelta(hours=hours_back)
+    results: dict[str, dict] = {}
+
+    for name, module in COLLECTORS.items():
+        started = dt.datetime.now(dt.UTC)
+        try:
+            posts = module.collect(since, st.max_posts_per_source_per_hour)
+            seen, new = base.save(posts)
+            base.record_run(name, started_at=started, seen=seen, new=new, ok=True)
+            results[name] = {"ok": True, "seen": seen, "new": new}
+            log.info("%s: %d seen, %d new", name, seen, new)
+        except Exception as exc:  # noqa: BLE001 - one source must not sink the run
+            detail = f"{type(exc).__name__}: {exc}"
+            log.error("%s collector failed: %s", name, detail)
+            log.debug("%s", traceback.format_exc())
+            base.record_run(name, started_at=started, seen=0, new=0, ok=False, detail=detail)
+            results[name] = {"ok": False, "error": detail}
+
+    return results
+
+
+def stage_classify() -> dict:
+    try:
+        return classifier.run()
+    except cost.BudgetExhausted as exc:
+        log.warning("%s", exc)
+        return {"classified": 0, "capped": True, "detail": str(exc)}
+
+
+def stage_aggregate(hours_back: int) -> dict:
+    return aggregator.build(hours_back=hours_back)
+
+
+def stage_purge() -> dict:
+    return {"text_purged": aggregator.purge_old_text()}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", choices=STAGES, action="append", default=None)
+    ap.add_argument("--skip", choices=STAGES, action="append", default=[])
+    ap.add_argument(
+        "--collect-hours",
+        type=int,
+        default=3,
+        help="how far back collectors look; >1h so a late-arriving post is not missed",
+    )
+    ap.add_argument(
+        "--aggregate-hours",
+        type=int,
+        default=48,
+        help="window rebuilt in hourly_mood; posts can belong to an earlier hour",
+    )
+    args = ap.parse_args(argv)
+
+    wanted = set(args.only or STAGES) - set(args.skip)
+    report: dict = {"started_at": dt.datetime.now(dt.UTC).isoformat(), "stages": {}}
+    exit_code = 0
+
+    try:
+        if "collect" in wanted:
+            collected = stage_collect(args.collect_hours)
+            report["stages"]["collect"] = collected
+            if collected and not any(r.get("ok") for r in collected.values()):
+                log.error("every collector failed")
+                exit_code = 1
+
+        if "classify" in wanted:
+            try:
+                report["stages"]["classify"] = stage_classify()
+            except Exception as exc:  # noqa: BLE001
+                log.error("classify stage failed: %s", exc)
+                log.debug("%s", traceback.format_exc())
+                report["stages"]["classify"] = {"error": str(exc)}
+                exit_code = 1
+
+        # Aggregate even if classification failed: previously classified posts
+        # may still belong to hours that need rebuilding.
+        if "aggregate" in wanted:
+            try:
+                report["stages"]["aggregate"] = stage_aggregate(args.aggregate_hours)
+            except Exception as exc:  # noqa: BLE001
+                log.error("aggregate stage failed: %s", exc)
+                log.debug("%s", traceback.format_exc())
+                report["stages"]["aggregate"] = {"error": str(exc)}
+                exit_code = 1
+
+        if "purge" in wanted:
+            try:
+                report["stages"]["purge"] = stage_purge()
+            except Exception as exc:  # noqa: BLE001
+                log.error("purge stage failed: %s", exc)
+                report["stages"]["purge"] = {"error": str(exc)}
+
+        report["spend"] = cost.spend_summary()
+    finally:
+        report["finished_at"] = dt.datetime.now(dt.UTC).isoformat()
+        print(json.dumps(report, indent=2, default=str))
+        close_pool()
+
+    return exit_code
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    sys.exit(main())

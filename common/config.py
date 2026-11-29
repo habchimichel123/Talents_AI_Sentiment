@@ -1,0 +1,162 @@
+"""Settings, loaded from the environment (.env locally, Render env vars in prod)."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from decimal import Decimal
+from functools import lru_cache
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _env(key: str, default: str = "") -> str:
+    return os.environ.get(key, default).strip()
+
+
+def _int(key: str, default: int) -> int:
+    raw = _env(key)
+    return int(raw) if raw else default
+
+
+def _dec(key: str, default: str) -> Decimal:
+    raw = _env(key)
+    return Decimal(raw if raw else default)
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str
+    anthropic_api_key: str
+    classifier_model: str
+    monthly_usd_cap: Decimal
+    max_posts_per_source_per_hour: int
+    classify_batch_size: int
+    bluesky_mode: str
+    bluesky_identifier: str
+    bluesky_app_password: str
+    bluesky_sample_seconds: int
+    youtube_api_key: str
+    api_port: int
+    cors_origins: tuple[str, ...]
+
+    # Posts whose text is older than this have `text` nulled. Aggregates survive.
+    text_retention_days: int = 30
+    # A slice thinner than this is hidden in the UI rather than shown as noise.
+    min_slice_posts: int = 30
+    # Text sent to the classifier is truncated here. Keeps cost predictable and
+    # stops one pathological post from blowing a batch's token budget.
+    max_text_chars: int = 600
+    user_agent: str = "ai-mood-dashboard/0.1 (public research dashboard)"
+
+
+@lru_cache(maxsize=1)
+def settings() -> Settings:
+    return Settings(
+        database_url=_env("DATABASE_URL", "postgresql://aimood:aimood@localhost:5433/aimood"),
+        anthropic_api_key=_env("ANTHROPIC_API_KEY"),
+        classifier_model=_env("CLASSIFIER_MODEL", "claude-haiku-5-5"),
+        monthly_usd_cap=_dec("CLASSIFIER_MONTHLY_USD_CAP", "10.00"),
+        max_posts_per_source_per_hour=_int("MAX_POSTS_PER_SOURCE_PER_HOUR", 100),
+        classify_batch_size=_int("CLASSIFY_BATCH_SIZE", 25),
+        bluesky_mode=_env("BLUESKY_MODE", "jetstream"),
+        bluesky_identifier=_env("BLUESKY_IDENTIFIER"),
+        bluesky_app_password=_env("BLUESKY_APP_PASSWORD"),
+        bluesky_sample_seconds=_int("BLUESKY_SAMPLE_SECONDS", 120),
+        youtube_api_key=_env("YOUTUBE_API_KEY"),
+        api_port=_int("API_PORT", 8000),
+        cors_origins=tuple(
+            o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()
+        ),
+    )
+
+
+# ---- Taxonomy. The classifier's rubric and the SQL aggregator share these. ----
+
+EMOTIONS: tuple[str, ...] = (
+    "fear",
+    "excitement",
+    "trust",
+    "anger",
+    "resignation",
+    "humor",
+    "neutral",
+)
+
+TOPICS: tuple[str, ...] = (
+    "jobs",
+    "money",
+    "creativity",
+    "education",
+    "relationships",
+    "safety_si",
+    "privacy",
+    "productivity",
+    "other",
+)
+
+STANCES: tuple[str, ...] = ("using", "avoiding", "forced", "observing")
+
+TRACKS: tuple[str, ...] = ("ai", "si")
+
+SOURCES: tuple[str, ...] = ("bluesky", "youtube", "hackernews")
+
+# Fixed emotion -> hue mapping. The dashboard and, later, the art layer both
+# read this, so a colour never means two different things.
+#
+# These are not hand-picked: they are steps from a validated categorical theme,
+# checked with a palette validator for lightness band, chroma floor,
+# colour-vision-deficiency separation, normal-vision separation and contrast,
+# in both light and dark mode.
+#
+# EMOTION_STACK_ORDER is part of the validation, not a cosmetic choice. Seven
+# categorical hues cannot all be told apart from each other at once (red vs
+# orange and magenta vs aqua both fail), so the charts are built so that only
+# ADJACENT segments ever touch, and this order is the one whose adjacent pairs
+# pass. Reordering it silently breaks accessibility. Re-run the validator if
+# you change either dict.
+#
+# Two caveats the validator raised, both handled in the UI:
+#   - light mode: four fills are under 3:1 against white, so every segment
+#     carries a visible label and a table view is available.
+#   - dark mode: anger/neutral sit in the 6-8 CVD band, legal only with
+#     secondary encoding - hence the direct labels and 2px segment gaps.
+EMOTION_STACK_ORDER: tuple[str, ...] = (
+    "fear",
+    "excitement",
+    "neutral",
+    "anger",
+    "trust",
+    "resignation",
+    "humor",
+)
+
+EMOTION_COLORS: dict[str, str] = {
+    "fear": "#6a4ce2",
+    "excitement": "#f47230",
+    "neutral": "#00b894",
+    "anger": "#ec4647",
+    "trust": "#257de0",
+    "resignation": "#ee7fac",
+    "humor": "#f2a600",
+}
+
+EMOTION_COLORS_DARK: dict[str, str] = {
+    "fear": "#9887ef",
+    "excitement": "#e76624",
+    "neutral": "#00a888",
+    "anger": "#eb6263",
+    "trust": "#338ced",
+    "resignation": "#e24d8b",
+    "humor": "#d28e05",
+}
+
+# How each platform's audience is skewed. Shown next to every per-source chart,
+# because pretending these are comparable populations would be dishonest.
+SOURCE_LABELS: dict[str, str] = {
+    "bluesky": "Bluesky - tech-forward, early-adopter, left-leaning skew",
+    "youtube": "YouTube comments - broad audience, skews toward reactions to video framing",
+    "hackernews": "Hacker News - software professionals, strong industry skew",
+}

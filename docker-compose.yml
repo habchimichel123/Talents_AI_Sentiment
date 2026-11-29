@@ -1,0 +1,23 @@
+# Local Postgres only. The app itself runs on the host (uv/venv) so you get
+# fast reloads; nothing here is used in production.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: aimood-db
+    environment:
+      POSTGRES_USER: aimood
+      POSTGRES_PASSWORD: aimood
+      POSTGRES_DB: aimood
+    ports:
+      # 5433 on the host to avoid clashing with a local Postgres on 5432.
+      - "5433:5432"
+    volumes:
+      - aimood-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aimood -d aimood"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  aimood-pgdata:

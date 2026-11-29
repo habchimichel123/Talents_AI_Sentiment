@@ -1,0 +1,272 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { EMOTION_LABELS, TOPIC_LABELS, get, pct } from "./api.js";
+import {
+  DataTable,
+  EmotionSmallMultiples,
+  LowSample,
+  SegmentedBar,
+  TopicBars,
+} from "./components.jsx";
+
+const TRACK_LABELS = {
+  all: "All AI talk",
+  ai: "AI generally",
+  si: "Superintelligence / AGI",
+};
+
+function useAsync(fn, deps) {
+  const [state, setState] = useState({ loading: true, data: null, error: null });
+  useEffect(() => {
+    let alive = true;
+    setState((s) => ({ ...s, loading: true, error: null }));
+    fn()
+      .then((data) => alive && setState({ loading: false, data, error: null }))
+      .catch((error) => alive && setState({ loading: false, data: null, error }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return state;
+}
+
+function Card({ title, note, children }) {
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      {note ? <p className="note">{note}</p> : null}
+      {children}
+    </section>
+  );
+}
+
+export default function App() {
+  const [track, setTrack] = useState("all");
+  const [showTable, setShowTable] = useState(false);
+
+  const meta = useAsync(() => get("/api/meta"), []);
+  const now = useAsync(() => get("/api/mood/now", { track, hours: 24 }), [track]);
+  const series = useAsync(
+    () => get("/api/mood/series", { track, bucket: "day", days: 30 }),
+    [track],
+  );
+  const byTopic = useAsync(
+    () => get("/api/mood/by-topic", { track, hours: 168 }),
+    [track],
+  );
+
+  const order = useMemo(
+    () =>
+      meta.data?.emotion_stack_order ?? [
+        "fear",
+        "excitement",
+        "neutral",
+        "anger",
+        "trust",
+        "resignation",
+        "humor",
+      ],
+    [meta.data],
+  );
+  const minSlice = meta.data?.min_slice_posts ?? 30;
+
+  const dominant = useMemo(() => {
+    if (!now.data?.shares) return null;
+    const entries = Object.entries(now.data.shares);
+    if (!entries.length) return null;
+    return entries.reduce((a, b) => (b[1] > a[1] ? b : a));
+  }, [now.data]);
+
+  if (meta.error) {
+    return (
+      <div className="wrap">
+        <div className="err">
+          Could not reach the API: {String(meta.error.message)}
+          <br />
+          Start it with <code>uvicorn api.main:app --reload</code>.
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="wrap">
+      <header className="site">
+        <div>
+          <h1>AI Mood</h1>
+          <p className="sub">
+            How public online conversation feels about AI and superintelligence.
+            Updated hourly.
+          </p>
+        </div>
+        <div className="row" style={{ margin: 0 }}>
+          <label htmlFor="track">Showing</label>
+          <select
+            id="track"
+            value={track}
+            onChange={(e) => setTrack(e.target.value)}
+          >
+            {Object.entries(TRACK_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </div>
+      </header>
+
+      {/* Required by the brief: this must appear on the site, not be buried. */}
+      <p className="scope">{meta.data?.scope_statement}</p>
+
+      <Card
+        title="Mood right now"
+        note={`Emotion mix of posts from the last 24 hours. Sample: ${
+          now.data?.post_count ?? 0
+        } posts.`}
+      >
+        {now.loading ? (
+          <p className="note">Loading…</p>
+        ) : now.data?.low_sample ? (
+          <LowSample count={now.data.post_count} min={minSlice} />
+        ) : (
+          <>
+            <div className="hero">
+              <span className="big">
+                {dominant ? EMOTION_LABELS[dominant[0]] : "—"}
+              </span>
+              <span className="meta">
+                leads at {dominant ? pct(dominant[1]) : "—"} of{" "}
+                {now.data.post_count} posts
+                {now.data.avg_intensity
+                  ? ` · average intensity ${now.data.avg_intensity}/5`
+                  : ""}
+              </span>
+            </div>
+            <SegmentedBar
+              shares={now.data.shares}
+              counts={now.data.counts}
+              order={order}
+            />
+            <button
+              className="toggle"
+              style={{ marginTop: 14 }}
+              onClick={() => setShowTable((v) => !v)}
+              aria-expanded={showTable}
+            >
+              {showTable ? "Hide numbers" : "Show numbers"}
+            </button>
+            {showTable ? (
+              <DataTable order={order} rows={now.data} />
+            ) : null}
+          </>
+        )}
+      </Card>
+
+      <Card
+        title="Mood over time"
+        note="Each emotion's share of daily posts, over the last 30 days. All panels use the same 0–60% scale, so they can be compared with each other."
+      >
+        {series.loading ? (
+          <p className="note">Loading…</p>
+        ) : (
+          <EmotionSmallMultiples
+            points={series.data?.points ?? []}
+            order={order}
+            minSlice={minSlice}
+          />
+        )}
+      </Card>
+
+      <Card
+        title="Mood by topic"
+        note={`What people are talking about, and how they feel about each. Last 7 days. Topics with fewer than ${minSlice} posts are omitted.`}
+      >
+        {byTopic.loading ? (
+          <p className="note">Loading…</p>
+        ) : (
+          <TopicBars
+            topics={byTopic.data?.topics ?? []}
+            order={order}
+            labels={TOPIC_LABELS}
+            minSlice={minSlice}
+          />
+        )}
+      </Card>
+
+      <footer className="site">
+        <h2>About this data</h2>
+        <p>{meta.data?.scope_statement}</p>
+
+        <div className="statgrid">
+          <div className="stat">
+            <div className="v">
+              {(meta.data?.posts_total ?? 0).toLocaleString()}
+            </div>
+            <div className="k">posts collected</div>
+          </div>
+          <div className="stat">
+            <div className="v">
+              {(meta.data?.posts_24h ?? 0).toLocaleString()}
+            </div>
+            <div className="k">in the last 24h</div>
+          </div>
+          <div className="stat">
+            <div className="v">
+              {(meta.data?.posts_labelled ?? 0).toLocaleString()}
+            </div>
+            <div className="k">classified</div>
+          </div>
+          <div className="stat">
+            <div className="v">
+              {meta.data?.false_match_rate != null
+                ? `${Math.round(meta.data.false_match_rate * 100)}%`
+                : "—"}
+            </div>
+            <div className="k">keyword false matches, discarded</div>
+          </div>
+        </div>
+
+        <p>
+          <strong>How it works.</strong> Public posts matching a fixed keyword
+          list are collected hourly from the sources below, then each post is
+          labelled by a language model against a fixed, versioned rubric
+          (currently <code>{meta.data?.rubric_version}</code>) on three axes:
+          emotion, topic, and whether the author uses, avoids, or is forced to
+          use AI. Posts the rubric judges not to be about AI are discarded. No
+          usernames, handles, or profile data are stored at any point.
+        </p>
+
+        <p>
+          <strong>Sources and their skews.</strong> Each platform has a
+          different audience, so their numbers are not interchangeable:
+        </p>
+        <ul>
+          {Object.entries(meta.data?.source_labels ?? {}).map(([k, v]) => (
+            <li key={k}>{v}</li>
+          ))}
+        </ul>
+
+        <p>
+          <strong>Limits.</strong> Sarcasm is common in AI conversation and is
+          the hardest thing here to label correctly. Bots and engagement-farming
+          posts are not fully filtered. Bluesky is sampled from a window of each
+          hour rather than exhaustively. Slices with fewer than {minSlice} posts
+          are hidden rather than shown as if they meant something. This is a
+          measure of public posting, not of public opinion.
+        </p>
+
+        <p>
+          Latest data hour:{" "}
+          {meta.data?.latest_hour
+            ? new Date(meta.data.latest_hour).toLocaleString()
+            : "none yet"}
+          {meta.data?.history_from
+            ? ` · history begins ${new Date(
+                meta.data.history_from,
+              ).toLocaleDateString()}`
+            : ""}
+        </p>
+      </footer>
+    </div>
+  );
+}
