@@ -15,6 +15,8 @@
 #   CLOUDFLARE_ACCOUNT_ID
 # Optional:
 #   YOUTUBE_API_KEY         the YouTube collector no-ops without it
+#   REDDIT_CLIENT_ID        "script" app at reddit.com/prefs/apps; Reddit has
+#   REDDIT_CLIENT_SECRET    no anonymous mode, its .json endpoints 403
 #
 # Two things to know about scheduled workflows on free runners:
 #   - They are queued, not guaranteed on the minute, and can run 10-20 minutes
@@ -68,6 +70,8 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+      REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+      REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
       CLASSIFIER_MODEL: claude-haiku-5-5
       CLASSIFIER_MONTHLY_USD_CAP: "10.00"
       CLASSIFY_BATCH_SIZE: "25"

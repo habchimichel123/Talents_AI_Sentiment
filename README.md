@@ -128,8 +128,39 @@ before any of the art work began.
 | Bluesky | Working | App password (search mode) | Much better recall — see below |
 | Hacker News | Working | None | Algolia search API |
 | YouTube | Working | API key | Quota-aware video id caching |
+| Reddit | Working | Client id + secret | OAuth only; **submissions, not comments** |
 | GDELT, Wikipedia | Not built | None | Phase 3 |
-| Reddit, Google Trends | Blocked | Approval required | See the brief |
+| Google Trends | Blocked | Approval required | See the brief |
+
+### Reddit: anonymous access is gone
+
+Verified 2026-11-30 against the live API: `www.reddit.com/search.json` and
+`/r/<sub>/new.json` both return **403** with a "blocked ... network security"
+body, whatever User-Agent is sent. Appending `.json` to any URL no longer
+works. Secondary write-ups disagree about this, so it was tested rather than
+assumed.
+
+So [`collectors/reddit.py`](collectors/reddit.py) uses the application-only
+`client_credentials` grant — no user account, nothing read or posted on
+anyone's behalf. Create a **script** app at reddit.com/prefs/apps; an
+*installed* app has no secret and cannot use this grant. Bearer requests go to
+`oauth.reddit.com`; sending them to `www.reddit.com` returns 403 even with a
+valid token.
+
+Two properties of Reddit's API that shape what this source measures:
+
+- **Submissions only.** Reddit's search endpoint indexes posts, not comments,
+  and there is no official comment search. So Reddit tells you what people
+  *post* about AI, not how they argue about it — closer to Hacker News stories
+  than to YouTube comments. `SOURCE_LABELS` says so on every chart.
+- **No exact timestamp filter.** Search takes a coarse `t` window, so the
+  collector asks for `t=day` and applies the `since` cutoff locally. `t=hour`
+  would silently lose posts whenever a scheduled run fired late, which on free
+  GitHub runners is routine.
+
+Privacy: `source_id` is Reddit's own base-36 post id, which carries no
+identity, and `author` is never read. A test asserts that a username present
+in the API response cannot reach the stored post.
 
 ### The Bluesky finding
 

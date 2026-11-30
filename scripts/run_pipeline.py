@@ -26,7 +26,7 @@ import traceback
 from aggregator import build as aggregator
 from classifier import cost
 from classifier import runner as classifier
-from collectors import base, bluesky, hackernews, youtube
+from collectors import base, bluesky, hackernews, reddit, youtube
 from common.config import settings
 from common.db import close_pool
 
@@ -36,6 +36,7 @@ COLLECTORS = {
     "bluesky": bluesky,
     "hackernews": hackernews,
     "youtube": youtube,
+    "reddit": reddit,
 }
 
 STAGES = ("collect", "classify", "aggregate", "purge")

@@ -39,6 +39,8 @@ class Settings:
     bluesky_app_password: str
     bluesky_sample_seconds: int
     youtube_api_key: str
+    reddit_client_id: str
+    reddit_client_secret: str
     api_port: int
     cors_origins: tuple[str, ...]
 
@@ -98,6 +100,8 @@ def settings() -> Settings:
         bluesky_app_password=_env("BLUESKY_APP_PASSWORD"),
         bluesky_sample_seconds=_int("BLUESKY_SAMPLE_SECONDS", 120),
         youtube_api_key=_env("YOUTUBE_API_KEY"),
+        reddit_client_id=_env("REDDIT_CLIENT_ID"),
+        reddit_client_secret=_env("REDDIT_CLIENT_SECRET"),
         api_port=_int("API_PORT", 8000),
         cors_origins=tuple(
             o.strip() for o in _env("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()
@@ -133,7 +137,7 @@ STANCES: tuple[str, ...] = ("using", "avoiding", "forced", "observing")
 
 TRACKS: tuple[str, ...] = ("ai", "si")
 
-SOURCES: tuple[str, ...] = ("bluesky", "youtube", "hackernews")
+SOURCES: tuple[str, ...] = ("bluesky", "youtube", "hackernews", "reddit")
 
 # Fixed emotion -> hue mapping. The dashboard and, later, the art layer both
 # read this, so a colour never means two different things.
@@ -191,4 +195,8 @@ SOURCE_LABELS: dict[str, str] = {
     "bluesky": "Bluesky - tech-forward, early-adopter, left-leaning skew",
     "youtube": "YouTube comments - broad audience, skews toward reactions to video framing",
     "hackernews": "Hacker News - software professionals, strong industry skew",
+    "reddit": (
+        "Reddit - broad but subreddit-shaped; submissions only, not comment "
+        "threads, so this is what people post rather than how they argue"
+    ),
 }
