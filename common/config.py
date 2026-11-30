@@ -59,10 +59,35 @@ class Settings:
     user_agent: str = "ai-mood-dashboard/0.1 (public research dashboard)"
 
 
+LOCAL_DATABASE_URL = "postgresql://aimood:aimood@localhost:5433/aimood"
+
+
+def _database_url() -> str:
+    """DATABASE_URL, defaulting to the local docker-compose database.
+
+    The default applies only off-platform. On Render, falling back to
+    localhost turns a missing environment variable into a confusing
+    "connection refused on 127.0.0.1:5433" after a minute of retries, which
+    looks like a database outage rather than unset config. Render sets RENDER
+    in every service, so a missing URL there fails immediately and says why.
+    """
+    url = _env("DATABASE_URL")
+    if url:
+        return url
+    if _env("RENDER"):
+        raise RuntimeError(
+            "DATABASE_URL is not set. On Render it should come from the "
+            "database via `fromDatabase` in render.yaml, or be pasted from the "
+            "Postgres instance's Internal Database URL. Refusing to fall back "
+            "to localhost."
+        )
+    return LOCAL_DATABASE_URL
+
+
 @lru_cache(maxsize=1)
 def settings() -> Settings:
     return Settings(
-        database_url=_env("DATABASE_URL", "postgresql://aimood:aimood@localhost:5433/aimood"),
+        database_url=_database_url(),
         anthropic_api_key=_env("ANTHROPIC_API_KEY"),
         classifier_model=_env("CLASSIFIER_MODEL", "claude-haiku-5-5"),
         monthly_usd_cap=_dec("CLASSIFIER_MONTHLY_USD_CAP", "10.00"),

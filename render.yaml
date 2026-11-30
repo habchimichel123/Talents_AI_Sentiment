@@ -4,21 +4,25 @@
 #
 # Cost shape (checked 2026-11-29):
 #   static site   free, no spin-down
-#   web service   Starter, paid. NOT free: free web services sleep after 15
-#                 minutes idle and take ~1 minute to wake, which is
-#                 unacceptable for a public dashboard.
+#   web service   0.5c-512mb, paid. NOT the `free` plan: free web services
+#                 sleep after 15 minutes idle and take ~1 minute to wake,
+#                 which is unacceptable for a public dashboard.
 #   cron job      billed per minute while running, $1/month minimum EACH -
 #                 hence ONE job that does collect -> classify -> aggregate
 #                 rather than three.
-#   postgres      paid from day one. Free Postgres instances expire (~30
-#                 days), which would destroy the history the art layer needs
-#                 and which cannot be backfilled.
+#   postgres      0.1c-256mb, paid from day one. The `free` plan expires
+#                 (~30 days), which would destroy history the art layer needs
+#                 and that cannot be backfilled.
+#
+# Plan ids verified against render.com/docs/blueprint-spec on 2026-11-30.
+# Render uses <cpu>c-<ram> ids; the older `starter` / `basic-256mb` names are
+# gone and make the blueprint fail to parse.
 
 databases:
   - name: aimood-db
     databaseName: aimood
     user: aimood
-    plan: basic-256mb
+    plan: 0.1c-256mb
     postgresMajorVersion: "16"
     ipAllowList: []          # only Render services may connect
 
@@ -27,12 +31,12 @@ services:
   - type: web
     name: aimood-api
     runtime: python
-    plan: starter
+    plan: 0.5c-512mb
     region: oregon
     buildCommand: pip install --upgrade pip && pip install -e .
     startCommand: >-
       python -m common.db &&
-      uvicorn api.main:app --host 0.0.0.0 --port $PORT --workers 2
+      uvicorn api.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
       - key: PYTHON_VERSION
@@ -76,7 +80,7 @@ services:
   - type: cron
     name: aimood-pipeline
     runtime: python
-    plan: starter
+    plan: 0.5c-512mb
     region: oregon
     # Minute 7 rather than 0: avoids the top-of-hour crush on every upstream
     # API, and gives the previous hour time to settle before aggregating it.
