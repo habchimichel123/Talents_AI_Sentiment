@@ -253,7 +253,18 @@ def run() -> dict:
             written, usd = classify_batch(client, batch)
         except anthropic.APIStatusError as exc:
             # One failed batch should not lose the batches already written.
-            log.error("batch failed (%s); continuing", exc.status_code)
+            # Log the server's message, not just the status: a bare "400" says
+            # nothing about whether the schema, the model or the key is wrong.
+            detail = ""
+            try:
+                detail = exc.response.json().get("error", {}).get("message", "")
+            except Exception:  # noqa: BLE001 - non-JSON error body
+                detail = (getattr(exc.response, "text", "") or "")[:300]
+            log.error("batch failed (%s): %s", exc.status_code, detail)
+            if exc.status_code == 400:
+                # A 400 is a bug in the request, identical for every batch.
+                # Retrying the rest just burns the run; stop and surface it.
+                raise
             continue
         total_written += written
         total_usd += usd

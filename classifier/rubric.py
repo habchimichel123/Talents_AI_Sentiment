@@ -103,17 +103,19 @@ _RESULT_SCHEMA = {
         # the best-supported shape for structured outputs, and one less thing
         # that can silently fail validation at request time.
         "e2": {"type": "string", "enum": [*EMOTIONS, "none"]},
-        "t": {
-            "type": "array",
-            "items": {"type": "string", "enum": list(TOPICS)},
-            "minItems": 1,
-            "maxItems": 2,
-        },
+        # Array length bounds are deliberately absent. Structured outputs
+        # reject `minItems` / `maxItems` ("For 'array' type, property
+        # 'maxItems' is not supported", verified 2026-11-30), so the counts
+        # are stated in the prompt above and enforced for real in
+        # runner._coerce, which truncates every list before it is stored.
+        "t": {"type": "array", "items": {"type": "string", "enum": list(TOPICS)}},
         "s": {"type": "string", "enum": list(STANCES)},
-        "n": {"type": "integer", "minimum": 1, "maximum": 5},
-        "em": {"type": "array", "items": {"type": "string"}, "maxItems": 12},
-        "k": {"type": "array", "items": {"type": "string"}, "maxItems": 5},
-        "l": {"type": "string", "maxLength": 2},
+        # `minimum`/`maximum` are rejected by structured outputs too, so the
+        # 1-5 range is expressed as an enum, which the schema does enforce.
+        "n": {"type": "integer", "enum": [1, 2, 3, 4, 5]},
+        "em": {"type": "array", "items": {"type": "string"}},
+        "k": {"type": "array", "items": {"type": "string"}},
+        "l": {"type": "string"},
     },
     "required": ["i", "ai", "e", "e2", "t", "s", "n", "em", "k", "l"],
     "additionalProperties": False,

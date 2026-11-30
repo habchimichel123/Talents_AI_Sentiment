@@ -24,7 +24,7 @@ import json
 import logging
 
 from classifier.rubric import RUBRIC_VERSION
-from common.config import EMOTIONS, STANCES
+from common.config import EMOTIONS, STANCES, settings
 from common.db import conn
 
 log = logging.getLogger("aggregator")
@@ -66,6 +66,10 @@ def _build_sql() -> str:
         join classifications c
           on c.post_id = p.id and c.rubric_version = %(rv)s
         where c.is_about_ai
+          -- v1 is scoped to English. Collectors are language-agnostic, so the
+          -- filter lives here: widening settings().aggregate_languages and
+          -- re-running backfills the new language over existing history.
+          and coalesce(p.language, 'un') = any(%(langs)s)
           and p.created_at >= %(since)s
           and p.created_at <  %(until)s
     ),
@@ -181,14 +185,19 @@ def build(hours_back: int = 48, until: dt.datetime | None = None) -> dict:
     until = until.replace(minute=0, second=0, microsecond=0)
     since = until - dt.timedelta(hours=hours_back)
 
+    langs = list(settings().aggregate_languages)
     with conn() as c, c.cursor() as cur:
-        cur.execute(_build_sql(), {"rv": RUBRIC_VERSION, "since": since, "until": until})
+        cur.execute(
+            _build_sql(),
+            {"rv": RUBRIC_VERSION, "since": since, "until": until, "langs": langs},
+        )
         rows = cur.rowcount
 
     return {
         "rows_upserted": max(rows, 0),
         "since": since.isoformat(),
         "until": until.isoformat(),
+        "languages": langs,
         "rubric_version": RUBRIC_VERSION,
     }
 
@@ -199,8 +208,6 @@ def purge_old_text(retention_days: int | None = None) -> int:
     Required by the brief's data model: text is for debugging and
     re-classification only, and must not accumulate indefinitely.
     """
-    from common.config import settings
-
     days = retention_days if retention_days is not None else settings().text_retention_days
     with conn() as c, c.cursor() as cur:
         cur.execute(

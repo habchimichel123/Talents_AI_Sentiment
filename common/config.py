@@ -42,6 +42,13 @@ class Settings:
     api_port: int
     cors_origins: tuple[str, ...]
 
+    # Languages counted in hourly_mood. The brief scopes v1 to English and
+    # adds a second language in Phase 3; collection is language-agnostic, so
+    # widening this and re-running the aggregator backfills the new language
+    # over any history whose posts are still classified.
+    # Posts whose language is unknown are excluded rather than assumed English.
+    aggregate_languages: tuple[str, ...] = ("en",)
+
     # Posts whose text is older than this have `text` nulled. Aggregates survive.
     text_retention_days: int = 30
     # A slice thinner than this is hidden in the UI rather than shown as noise.

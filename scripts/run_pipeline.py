@@ -138,7 +138,10 @@ def main(argv: list[str] | None = None) -> int:
                 log.error("purge stage failed: %s", exc)
                 report["stages"]["purge"] = {"error": str(exc)}
 
-        report["spend"] = cost.spend_summary()
+        try:
+            report["spend"] = cost.spend_summary()
+        except Exception as exc:  # noqa: BLE001 - a summary must not fail the run
+            report["spend"] = {"error": f"{type(exc).__name__}: {exc}"}
     finally:
         report["finished_at"] = dt.datetime.now(dt.UTC).isoformat()
         print(json.dumps(report, indent=2, default=str))

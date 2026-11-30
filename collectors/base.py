@@ -8,6 +8,7 @@ semantics or forget the idempotency guard.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -16,6 +17,8 @@ from psycopg.rows import dict_row
 from common.config import settings
 from common.db import conn
 from common.keywords import match_track
+
+log = logging.getLogger("collectors.base")
 
 
 @dataclass(slots=True)
@@ -110,16 +113,25 @@ def record_run(
     ok: bool,
     detail: str = "",
 ) -> None:
-    """Log the run, so the dashboard footer can show real freshness per source."""
-    with conn() as c:
-        c.execute(
-            """
-            insert into collector_runs
-                (source, started_at, finished_at, posts_seen, posts_new, ok, detail)
-            values (%s, %s, now(), %s, %s, %s, %s)
-            """,
-            (source, started_at, seen, new, ok, detail[:2000]),
-        )
+    """Log the run, so the dashboard footer can show real freshness per source.
+
+    Never raises. This is called from the collector error handler, so if it
+    threw on its own it would convert one source's failure into a crash of the
+    whole pipeline - exactly the case it exists to record. Bookkeeping must not
+    be able to take down the work it is bookkeeping for.
+    """
+    try:
+        with conn() as c:
+            c.execute(
+                """
+                insert into collector_runs
+                    (source, started_at, finished_at, posts_seen, posts_new, ok, detail)
+                values (%s, %s, now(), %s, %s, %s, %s)
+                """,
+                (source, started_at, seen, new, ok, detail[:2000]),
+            )
+    except Exception as exc:  # noqa: BLE001 - bookkeeping is best-effort
+        log.warning("could not record %s run: %s: %s", source, type(exc).__name__, exc)
 
 
 def utcnow() -> dt.datetime:

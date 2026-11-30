@@ -53,6 +53,9 @@ if not _db_available():
 def seeded_hour():
     """Insert a known, hand-countable set of posts for one hour, then clean up.
 
+    Posts are tagged 'en' because the aggregator counts only the languages in
+    settings().aggregate_languages, and v1 is English-only.
+
     Six posts, deliberately shaped:
       - 3 bluesky (one with TWO topics), 2 hackernews, 1 bluesky not about AI
       - mixed tracks, so the track rollup can be checked
@@ -73,8 +76,8 @@ def seeded_hour():
         for source, sid, track, emotion, stance, intensity, topics, about in rows:
             cur.execute(
                 """
-                insert into posts (source, source_id, created_at, track, text)
-                values (%s, %s, %s, %s, %s)
+                insert into posts (source, source_id, created_at, track, text, language)
+                values (%s, %s, %s, %s, %s, 'en')
                 on conflict (source, source_id) do update set created_at = excluded.created_at
                 returning id
                 """,
@@ -202,3 +205,40 @@ def test_rebuild_is_idempotent():
     _rebuild()
     after = _row("all", "all", "all")["post_count"]
     assert before == after
+
+
+def test_non_english_posts_are_excluded():
+    """v1 is English-only (brief section 11). Collectors are language-agnostic,
+    so if this filter regresses, Spanish and Japanese posts silently join the
+    English mood numbers and nothing in the UI would show it."""
+    marker = "pytest-lang"
+    with conn() as c, c.cursor() as cur:
+        cur.execute(
+            """
+            insert into posts (source, source_id, created_at, track, text, language)
+            values ('bluesky', %s, %s, 'ai', 'lang test', 'es')
+            on conflict (source, source_id) do update set language = 'es'
+            returning id
+            """,
+            (marker, HOUR + dt.timedelta(minutes=6)),
+        )
+        post_id = cur.fetchone()["id"]
+        cur.execute(
+            """
+            insert into classifications
+                (post_id, rubric_version, is_about_ai, emotion, topics,
+                 stance, intensity, emojis, keywords)
+            values (%s, %s, true, 'fear', %s, 'observing', 3, '{}', '{}')
+            on conflict (post_id, rubric_version) do nothing
+            """,
+            (post_id, RUBRIC_VERSION, ["jobs"]),
+        )
+
+    try:
+        _rebuild()
+        # Still 5: the Spanish post must not be counted.
+        assert _row("all", "all", "all")["post_count"] == 5
+    finally:
+        with conn() as c:
+            c.execute("delete from posts where source_id = %s", (marker,))
+        _rebuild()

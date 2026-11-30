@@ -19,8 +19,8 @@ See [PROJECT_BRIEF.md](PROJECT_BRIEF.md) for the full specification.
 | Phase | Scope | State |
 |---|---|---|
 | 0 | Repo, Docker, migrations, keyword config | **Done** |
-| 1 | Bluesky → classifier → aggregator → local page | **Done** (classifier untested against the live API — needs a key) |
-| 2 | YouTube + Hacker News, all nine panels, Render deploy | Partly: all three collectors built, 3 of 9 panels |
+| 1 | Bluesky → classifier → aggregator → local page | **Done**, verified against the live API |
+| 2 | YouTube + Hacker News, all nine panels, Render deploy | Partly: all three collectors **working live**, 3 of 9 panels |
 | 3 | GDELT, Wikipedia pageviews, events, surveys, 2nd language | Not started (schema and endpoints ready) |
 | 4 | Daily portrait art generator | Not started (`hourly_mood` contract is in place) |
 
@@ -125,7 +125,7 @@ before any of the art work began.
 | Bluesky | Working | **None** (jetstream mode) | Firehose sampled for 120s per run |
 | Bluesky | Working | App password (search mode) | Much better recall — see below |
 | Hacker News | Working | None | Algolia search API |
-| YouTube | Built, untested | API key | Quota-aware; never exercised without a key |
+| YouTube | Working | API key | Quota-aware video id caching |
 | GDELT, Wikipedia | Not built | None | Phase 3 |
 | Reddit, Google Trends | Blocked | Approval required | See the brief |
 
@@ -175,7 +175,7 @@ Measured by `--dry-run` against the real token shape:
 
 | | |
 |---|---|
-| Per 1,000 posts | **~$0.047** |
+| Per 1,000 posts | **~$0.047** estimated, **~$0.060** measured at batch size 10 |
 | $10/month cap buys | ~213,000 posts/month |
 | | ~7,100/day, ~295/hour across all sources |
 
@@ -302,21 +302,33 @@ render crashes that a successful bundle build does not reveal.
 
 ## Known gaps
 
-1. **The classifier has never run against the live API** — no key was
-   available. The request shape is verified against the installed SDK
-   (`anthropic` 2.14.0) and assembly is exercised by `--dry-run`, but the first
-   real run may surface schema or refusal behaviour. Start with
-   `MAX_POSTS_PER_SOURCE_PER_HOUR=10` and read the output.
-2. **The YouTube collector has never run** — no API key. Its quota arithmetic
-   is reasoned, not measured.
-3. **The test set is unlabelled**, so there is no agreement figure yet. Until
-   there is, the classifier's accuracy is an assumption.
-4. **Six of nine panels are not built**: using vs avoiding, AI vs SI, by
-   platform, rising words/emojis, reality check, events. All six have working
-   API endpoints.
-5. **No visual check of the frontend** was possible in the environment it was
-   built in — it compiles and renders without crashing, but nobody has looked
-   at it in a browser.
-6. **Cache read/write prices** in `classifier/cost.py` are the standard 0.1×
-   and 1.25× input multipliers, not separately published figures. Verify
+1. **The test set is unlabelled**, so there is no agreement figure yet. Spot
+   checks of real output look right — sarcasm handled, an SEO spam video
+   correctly flagged `is_about_ai: false` — but "looks right" is not a
+   measurement. Until labelled, classifier accuracy is an assumption.
+2. **Six of nine panels are not built**: using vs avoiding, AI vs SI, by
+   platform, rising words/emojis, reality check, events. All six already have
+   working API endpoints.
+3. **No visual check of the frontend.** It builds and server-side renders
+   without crashing, but nobody has opened it in a browser.
+4. **Cache read/write prices** in `classifier/cost.py` are the standard 0.1x
+   and 1.25x input multipliers, not separately published figures. Verify
    against the first real invoice.
+5. **YouTube quota is unmeasured over a full day.** One run works; whether the
+   hourly budget holds against the 10,000-unit daily limit has not been
+   observed across 24 runs.
+6. **Non-English posts are collected but not counted.** The language filter is
+   at the aggregator, so that history is preserved and a Phase 3 widening of
+   `aggregate_languages` backfills it. Roughly a third of raw collected posts
+   are currently non-English.
+
+## Verified against the live APIs (2026-11-30)
+
+- All three collectors return real posts; re-running an hour inserts 0 rows.
+- The classifier labels real posts end to end. 30 posts cost $0.0018.
+- Structured outputs **reject** `minItems`, `maxItems`, `minimum` and
+  `maximum`. Only `type`, `enum`, `properties`, `required` and
+  `additionalProperties` are honoured — list lengths are enforced in
+  `runner._coerce`, and the 1-5 intensity range is expressed as an enum.
+- Per-source emotion divergence is real and in the expected direction:
+  Hacker News skews fear, YouTube skews excitement, Bluesky skews anger.
