@@ -1,12 +1,33 @@
-// Thin API client. In dev, Vite proxies /api to the FastAPI server; in
-// production VITE_API_BASE points at the deployed API.
-const BASE = import.meta.env.VITE_API_BASE ?? "";
+import { staticKey } from "./staticKey.js";
 
-export async function get(path, params = {}) {
+// Thin API client, with two modes.
+//
+//   live   (default) real query strings against a running FastAPI server. In
+//          dev, Vite proxies /api to localhost:8000; in production
+//          VITE_API_BASE would point at a deployed API.
+//   static pre-rendered JSON files on a CDN, with no server at all. The
+//          hourly pipeline runs `python -m exporter.build_static`, which
+//          writes one file per (path, params) combination.
+//
+// The default is "live" so `npm run dev` keeps working untouched; CI sets
+// VITE_API_MODE=static for the deployed build.
+const BASE = import.meta.env.VITE_API_BASE ?? "";
+const MODE = import.meta.env.VITE_API_MODE ?? "live";
+
+function staticUrl(path, params) {
+  return new URL(`${BASE}/${staticKey(path, params)}`, window.location.origin);
+}
+
+function liveUrl(path, params) {
   const url = new URL(`${BASE}${path}`, window.location.origin);
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, v);
   }
+  return url;
+}
+
+export async function get(path, params = {}) {
+  const url = MODE === "static" ? staticUrl(path, params) : liveUrl(path, params);
   const resp = await fetch(url, { headers: { Accept: "application/json" } });
   if (!resp.ok) {
     let detail = `${resp.status} ${resp.statusText}`;
@@ -16,9 +37,27 @@ export async function get(path, params = {}) {
     } catch {
       // Non-JSON error body; the status line is all we have.
     }
+    if (resp.status === 404 && MODE === "static") {
+      detail =
+        `No exported data for ${path} (${JSON.stringify(params)}). ` +
+        `Add this combination to SPECS in exporter/build_static.py.`;
+    }
     throw new Error(detail);
   }
-  return resp.json();
+  // A static host configured with an SPA fallback answers a missing JSON file
+  // with index.html and a 200, which would surface as a confusing parse error
+  // rather than "this file is missing". Say which it is.
+  try {
+    return await resp.json();
+  } catch {
+    const kind = resp.headers.get("content-type") ?? "unknown content type";
+    throw new Error(
+      `${url.pathname} returned ${kind} instead of JSON. ` +
+        (MODE === "static"
+          ? "A catch-all rewrite to index.html will do this; /api/* must 404 instead."
+          : "Check that the API server is the thing answering this path.")
+    );
+  }
 }
 
 export const EMOTION_LABELS = {

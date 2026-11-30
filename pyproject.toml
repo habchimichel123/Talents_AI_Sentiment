@@ -34,4 +34,4 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 # Flat layout with several top-level packages; disable auto-discovery.
-packages = ["common", "collectors", "classifier", "aggregator", "api", "scripts"]
+packages = ["common", "collectors", "classifier", "aggregator", "api", "exporter", "scripts"]

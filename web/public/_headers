@@ -1,0 +1,22 @@
+# Cloudflare Pages reads this from the build output and applies it at the edge.
+# It replaces the `headers:` block render.yaml used for the static site.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+
+# Hashed filenames, so a given URL's contents can never change.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Rebuilt hourly. 5 minutes matches the CACHE_SECONDS the live API used, and
+# stale-while-revalidate means a visitor arriving during a deploy gets the
+# previous snapshot instantly instead of waiting on the origin.
+/api/*
+  Cache-Control: public, max-age=300, stale-while-revalidate=3600
+
+# Never cache the shell: it names the hashed asset bundles, so a stale copy
+# would point at files that no longer exist after a deploy.
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate

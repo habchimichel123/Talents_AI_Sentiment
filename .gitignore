@@ -13,3 +13,6 @@ data/
 *.egg-info
 .pytest_cache/
 .ruff_cache/
+
+# Generated hourly by `python -m exporter.build_static`; never committed.
+web/public/api/

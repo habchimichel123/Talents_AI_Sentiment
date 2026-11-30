@@ -112,7 +112,9 @@ before any of the art work began.
 | `classifier/evaluate.py` | Scores the rubric against the hand-labelled test set |
 | `aggregator/build.py` | Builds `hourly_mood`; also the 30-day text purge |
 | `api/main.py` | Read-only FastAPI, in-process response cache |
+| `exporter/build_static.py` | Renders the API to static JSON for CDN hosting |
 | `web/` | React + Vite + Recharts frontend |
+| `.github/workflows/pipeline.yml` | The hourly job: pipeline → export → deploy |
 | `db/migrations/` | Idempotent SQL, applied on every deploy |
 | `scripts/run_pipeline.py` | The single hourly entrypoint |
 
@@ -261,32 +263,92 @@ These are requirements, not polish:
 
 ## Deployment
 
-See [`render.yaml`](render.yaml). Verify plan ids against render.com/pricing
-before the first deploy — Render renames plans.
+Two options. Both run the same application code; nothing in `common/`,
+`collectors/`, `classifier/` or `aggregator/` differs between them.
 
-- **Frontend**: static site, free, no spin-down
-- **API**: Starter web service, **paid**. Free web services sleep after 15
-  minutes and take ~1 minute to wake, which is unacceptable for a public page.
-- **Pipeline**: **one** cron job running collect → classify → aggregate. Render
-  bills cron jobs per minute with a $1/month minimum *each*, so three jobs
-  cost three times as much as one.
-- **Database**: **paid from day one.** Free Postgres instances expire (~30
-  days), which would destroy history that cannot be backfilled.
+### Free, no card (current): Cloudflare Pages + Neon + GitHub Actions
 
-Scheduled at minute 7, not 0, to avoid the top-of-hour crush on upstream APIs
-and to let the previous hour settle before aggregating it.
+| Piece | Where | Why |
+|---|---|---|
+| Frontend + JSON | Cloudflare Pages | Free, no card, no spin-down |
+| Postgres | Neon free | 1 GB, no card, **does not expire** |
+| Hourly pipeline | GitHub Actions cron | Free minutes, native Python |
+| API | *none* | Pre-rendered to static JSON |
 
-Secrets go in Render environment variables (`sync: false` in the blueprint),
-never in the repo. Set up a nightly backup or export of `hourly_mood`.
+**There is no API server.** `api/main.py`'s handlers are read-only aggregates
+over `hourly_mood`, which changes once an hour — a CDN's job, not a server's.
+After each pipeline run, [`exporter/build_static.py`](exporter/build_static.py)
+*calls those same handlers* and writes one JSON file per parameter
+combination: 92 files, ~150 KB total. The handlers are imported, never
+reimplemented, so the static files and the live API cannot drift apart.
+
+This removes the free tier's worst property. A free web service sleeps after 15
+minutes without traffic, so a public dashboard nobody visited in an hour shows
+its next visitor a blank page for ~50 seconds. Static files have no such state,
+and the dashboard keeps serving the last good snapshot even if a pipeline run
+or the database falls over.
+
+Neon rather than Render Postgres because **Render's free database expires 30
+days after creation** and is then inaccessible without upgrading. That would
+destroy exactly the history the art layer depends on and that cannot be
+backfilled. Neon's free plan scales to zero after 5 minutes idle and refuses
+writes past 1 GB rather than billing.
+
+Repository secrets (Settings → Secrets and variables → Actions):
+
+| Secret | Notes |
+|---|---|
+| `DATABASE_URL` | Neon **pooled** connection string, `?sslmode=require` |
+| `ANTHROPIC_API_KEY` | Classifier |
+| `CLOUDFLARE_API_TOKEN` | Scope to *Cloudflare Pages: Edit*, nothing more |
+| `CLOUDFLARE_ACCOUNT_ID` | |
+| `YOUTUBE_API_KEY` | Optional; that collector no-ops without it |
+
+Three things to know about this setup:
+
+- **Scheduled runs are queued, not punctual** — 10-20 minutes late is normal on
+  free runners. Harmless: the aggregator rebuilds a trailing 48-hour window, so
+  a late run still recomputes its hour correctly.
+- **GitHub disables a scheduled workflow after 60 days without a commit.** This
+  workflow pushes nothing, so a repo left alone for two months stops updating
+  silently. Push anything, or re-enable it in the Actions tab.
+- **Free minutes**: unlimited on a public repo; 2,000/month on a private one, and
+  hourly runs at ~3 minutes each would exceed that. Keep the repo public, or move
+  to a two-hourly schedule.
+
+Do **not** add an SPA catch-all rewrite (`/* → /index.html`). `/api/*` must
+return a real 404, or a missing export answers 200 with HTML and the error
+surfaces as a JSON parse failure instead of "this file is missing".
+
+The frontend picks its mode from `VITE_API_MODE` (`live` by default, so
+`npm run dev` against a local API is unchanged; CI builds with `static`).
+
+### Paid: Render blueprint
+
+See [`render.yaml`](render.yaml), kept as the upgrade path. Costs roughly
+$25/month: a paid web service for the API (free ones sleep), a paid database
+(free ones expire), and **one** cron job running collect → classify →
+aggregate, because Render bills cron jobs per minute with a $1/month minimum
+*each*.
+
+Either way, scheduled at minute 7 rather than 0, to avoid the top-of-hour crush
+on upstream APIs and to let the previous hour settle before aggregating it.
+Secrets live in the platform, never in the repo. Set up a nightly export of
+`hourly_mood` — it is the permanent record and cannot be rebuilt.
 
 ---
 
 ## Testing
 
 ```bash
-python -m pytest tests/ -q      # 27 tests; DB tests skip if Docker is down
+python -m pytest tests/ -q      # 42 tests; DB tests skip if Docker is down
 python -m ruff check .
+
+# Static export: call every handler and report, writing nothing.
+python -m exporter.build_static --dry-run
+
 cd web && npm run build && npm run smoke
+npm run check-keys              # needs a prior non-dry-run export
 ```
 
 `tests/test_aggregator.py` pins the invariant most likely to break silently: a
@@ -297,6 +359,14 @@ nothing in the UI would reveal it. The tests run against a sentinel hour in
 
 `npm run smoke` server-side renders the app against the live API to catch
 render crashes that a successful bundle build does not reveal.
+
+`npm run check-keys` is the cross-language guard. The static file naming is
+implemented twice — `static_key()` in Python, `staticKey()` in JavaScript —
+because the generator is Python and the consumer is a browser. Nothing at
+runtime checks they agree, and a mismatch shows up *only* as a 404 on the
+deployed CDN: every panel works in dev and the production dashboard is empty.
+The check diffs the JS function against the manifest the exporter wrote, and
+the hourly workflow runs it before deploying.
 
 ---
 

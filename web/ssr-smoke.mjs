@@ -10,6 +10,12 @@ const vite = await createServer({
   // Keep react/recharts on Node's resolver so the app graph and this script
   // share one React instance (otherwise hooks throw).
   ssr: { external: ["react", "react-dom", "react-dom/server", "recharts"] },
+  // Nothing here needs pre-bundled deps, and the scan is actively harmful:
+  // reaching a module it has not seen makes Vite restart the server mid-
+  // render, which throws away the React instance above and surfaces as a
+  // bogus "Cannot read properties of null (reading 'useState')". Adding any
+  // new file under src/ used to be enough to trigger it.
+  optimizeDeps: { noDiscovery: true, include: [] },
   server: { middlewareMode: true },
   appType: "custom",
 });
