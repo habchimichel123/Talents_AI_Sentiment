@@ -44,14 +44,22 @@ export default function App() {
   const [track, setTrack] = useState("all");
   const [showTable, setShowTable] = useState(false);
 
+  // Every parameter is passed explicitly, including the ones whose value
+  // equals the API's default. In static mode the parameters ARE the filename
+  // (see staticKey.js), so an omitted `source: "all"` asks for a file the
+  // exporter never wrote and 404s, while working fine against a live API that
+  // fills the default in. `npm run check-keys` parses these very call sites.
   const meta = useAsync(() => get("/api/meta"), []);
-  const now = useAsync(() => get("/api/mood/now", { track, hours: 24 }), [track]);
+  const now = useAsync(
+    () => get("/api/mood/now", { track, source: "all", hours: 24 }),
+    [track],
+  );
   const series = useAsync(
-    () => get("/api/mood/series", { track, bucket: "day", days: 30 }),
+    () => get("/api/mood/series", { track, source: "all", topic: "all", bucket: "day", days: 30 }),
     [track],
   );
   const byTopic = useAsync(
-    () => get("/api/mood/by-topic", { track, hours: 168 }),
+    () => get("/api/mood/by-topic", { track, source: "all", hours: 168 }),
     [track],
   );
 

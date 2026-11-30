@@ -66,10 +66,20 @@ def test_every_key_is_unique():
     assert not duplicates, f"duplicate output paths: {sorted(duplicates)}"
 
 
-def test_the_calls_app_jsx_makes_are_exported():
-    """The three calls App.jsx makes today. A panel whose combination is not in
-    SPECS works in dev against the live API and 404s in production, so the
-    frontend's actual calls are asserted here rather than trusted."""
+def test_the_default_panel_combinations_are_exported():
+    """Pins the four combinations the default dashboard view needs.
+
+    This does NOT verify the frontend. An earlier version of this test claimed
+    to, with this same hand-written list, and passed while production served a
+    blank page: App.jsx omitted `source` entirely, so it requested
+    `hours-24_track-all.json` while the exporter wrote
+    `hours-24_source-all_track-all.json`. A list written from memory confirms
+    whatever its author assumed.
+
+    `web/check-static-keys.mjs` is the real check: it parses the call sites out
+    of App.jsx and refuses to pass if that parse comes back empty. This test
+    only guards the SPECS grid against losing these combinations.
+    """
     keys = set(iter_keys())
     required = [
         static_key("/api/meta", {}),
