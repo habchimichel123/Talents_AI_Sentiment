@@ -88,6 +88,13 @@ def _validate(track: str, source: str, topic: str) -> None:
         raise HTTPException(400, f"topic must be one of {[*TOPICS, 'all']}")
 
 
+def _iso(value: dt.datetime | None) -> str | None:
+    """Timestamps are nullable all over this API - a source with no rows yet
+    has no first post - and `None.isoformat()` at render time would 500 the
+    whole endpoint over one missing value."""
+    return value.isoformat() if value else None
+
+
 def _share(counts: dict[str, int]) -> dict[str, float]:
     """Convert counts to shares that sum to 1. Empty input gives zeros."""
     total = sum(counts.values())
@@ -110,8 +117,19 @@ def meta() -> dict:
             """
             select source,
                    max(started_at) filter (where ok) as last_ok,
-                   max(started_at)                   as last_attempt
+                   max(started_at)                   as last_attempt,
+                   min(started_at) filter (where ok) as first_ok
             from collector_runs
+            group by source
+            """
+        ).fetchall()
+        # When each source's data actually begins. `collector_runs` records
+        # when we RAN; this records the earliest post we hold, which is what
+        # a chart boundary has to be drawn from.
+        first_seen = c.execute(
+            """
+            select source, min(created_at) as first_seen, count(*) as post_count
+            from posts
             group by source
             """
         ).fetchall()
@@ -137,6 +155,14 @@ def meta() -> dict:
             """,
             (RUBRIC_VERSION,),
         ).fetchone()
+
+    _seen = {r["source"]: r for r in first_seen}
+    # Max, not min: the blended series is only comparable once the LAST
+    # source to arrive was present. Sources holding no posts are excluded, so
+    # declaring a source before it collects anything does not invalidate the
+    # history that already exists.
+    starts = [r["first_seen"] for r in first_seen if r["post_count"] and r["first_seen"]]
+    comparable_from = max(starts) if starts else None
 
     return {
         "scope_statement": SCOPE_STATEMENT,
@@ -172,9 +198,23 @@ def meta() -> dict:
                 "last_attempt": (
                     r["last_attempt"].isoformat() if r["last_attempt"] else None
                 ),
+                "first_run": r["first_ok"].isoformat() if r["first_ok"] else None,
+                "first_seen": _iso(_seen.get(r["source"], {}).get("first_seen")),
+                "post_count": _seen.get(r["source"], {}).get("post_count", 0),
             }
             for r in freshness
         ],
+        # The earliest hour at which EVERY source that has data was already
+        # contributing. Before it, the source='all' series is a blend of
+        # fewer platforms, so a step in the line there is a change in what is
+        # being measured rather than a change in mood. Adding a source moves
+        # this forward; the UI draws the boundary from it.
+        "comparable_from": _iso(comparable_from),
+        # Sources in the taxonomy that have collected nothing yet. They are
+        # absent from the series entirely rather than present as zero, and a
+        # legend that lists them without saying so would imply coverage that
+        # does not exist.
+        "sources_without_data": [s for s in SOURCES if not _seen.get(s, {}).get("post_count")],
         "classification_spend": cost.spend_summary(),
     }
 
