@@ -49,6 +49,15 @@ def stage_collect(hours_back: int) -> dict:
     results: dict[str, dict] = {}
 
     for name, module in COLLECTORS.items():
+        # A collector may declare itself unconfigured (no credentials). Skip it
+        # rather than record a failed run: a failure row would make /api/meta
+        # report the source as broken every hour, and would make "every
+        # collector failed" fire on a source we never intended to run.
+        if hasattr(module, "configured") and not module.configured():
+            log.info("%s: skipped, not configured", name)
+            results[name] = {"ok": None, "skipped": "not configured"}
+            continue
+
         started = dt.datetime.now(dt.UTC)
         try:
             posts = module.collect(since, st.max_posts_per_source_per_hour)
@@ -108,8 +117,12 @@ def main(argv: list[str] | None = None) -> int:
         if "collect" in wanted:
             collected = stage_collect(args.collect_hours)
             report["stages"]["collect"] = collected
-            if collected and not any(r.get("ok") for r in collected.values()):
-                log.error("every collector failed")
+            attempted = {k: v for k, v in collected.items() if not v.get("skipped")}
+            if not attempted:
+                log.error("no collector is configured; nothing was collected")
+                exit_code = 1
+            elif not any(r.get("ok") for r in attempted.values()):
+                log.error("every configured collector failed")
                 exit_code = 1
 
         if "classify" in wanted:

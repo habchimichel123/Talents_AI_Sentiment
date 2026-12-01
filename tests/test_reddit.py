@@ -148,3 +148,53 @@ def test_track_is_assigned_by_the_shared_gate():
     )
     assert len(out) == 1
     assert out[0].track == "si"
+
+
+# --- configuration gate -----------------------------------------------------
+#
+# The pipeline skips a collector that declares itself unconfigured instead of
+# letting it raise. Getting this predicate wrong is quiet in opposite ways:
+# a false positive records a failed run every hour and makes /api/meta claim
+# Reddit is broken; a false negative silently drops a working source.
+
+
+def _settings_with(monkeypatch, **over):
+    from collectors import reddit as mod
+
+    class Fake:
+        reddit_client_id = None
+        reddit_client_secret = None
+
+    fake = Fake()
+    for k, v in over.items():
+        setattr(fake, k, v)
+    # settings() is lru_cached, so patch the name the module actually calls.
+    monkeypatch.setattr(mod, "settings", lambda: fake)
+
+
+def test_not_configured_without_credentials(monkeypatch):
+    from collectors.reddit import configured
+
+    _settings_with(monkeypatch)
+    assert configured() is False
+
+
+@pytest.mark.parametrize(
+    "over",
+    [{"reddit_client_id": "abc"}, {"reddit_client_secret": "xyz"}],
+    ids=["id only", "secret only"],
+)
+def test_half_configured_is_not_configured(monkeypatch, over):
+    """One secret set and the other missing is the likely human error. It must
+    read as unconfigured, not as configured-and-failing."""
+    from collectors.reddit import configured
+
+    _settings_with(monkeypatch, **over)
+    assert configured() is False
+
+
+def test_configured_with_both_credentials(monkeypatch):
+    from collectors.reddit import configured
+
+    _settings_with(monkeypatch, reddit_client_id="abc", reddit_client_secret="xyz")
+    assert configured() is True

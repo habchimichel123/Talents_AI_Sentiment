@@ -141,6 +141,18 @@ def parse_listing(payload: dict, since: dt.datetime) -> list[CollectedPost]:
     return out
 
 
+def configured() -> bool:
+    """Whether credentials exist for this collector.
+
+    The pipeline skips an unconfigured collector instead of recording a failed
+    run. That distinction matters: a failure row makes `/api/meta` report the
+    source as broken, which is a claim about Reddit being down rather than
+    about us not having signed up yet.
+    """
+    st = settings()
+    return bool(st.reddit_client_id and st.reddit_client_secret)
+
+
 def collect(since: dt.datetime, limit: int) -> list[CollectedPost]:
     """Submissions matching the shared search queries, posted after `since`."""
     st = settings()
