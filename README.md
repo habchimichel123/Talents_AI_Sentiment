@@ -113,7 +113,9 @@ before any of the art work began.
 | `aggregator/build.py` | Builds `hourly_mood`; also the 30-day text purge |
 | `api/main.py` | Read-only FastAPI, in-process response cache |
 | `exporter/build_static.py` | Renders the API to static JSON for CDN hosting |
-| `web/` | React + Vite + Recharts frontend |
+| `web/src/components.jsx` | Shared marks and panels 1-3 |
+| `web/src/panels.jsx` | Panels 4-8 |
+| `web/src/api.js` | API client (live or static mode), labels, colour lookups |
 | `.github/workflows/pipeline.yml` | The hourly job: pipeline → export → deploy |
 | `db/migrations/` | Idempotent SQL, applied on every deploy |
 | `scripts/run_pipeline.py` | The single hourly entrypoint |
@@ -372,7 +374,7 @@ Secrets live in the platform, never in the repo. Set up a nightly export of
 ## Testing
 
 ```bash
-python -m pytest tests/ -q      # 42 tests; DB tests skip if Docker is down
+python -m pytest tests/ -q      # 69 tests; DB tests skip if Docker is down
 python -m ruff check .
 
 # Static export: call every handler and report, writing nothing.
@@ -380,6 +382,7 @@ python -m exporter.build_static --dry-run
 
 cd web && npm run build && npm run smoke
 npm run check-keys              # needs a prior non-dry-run export
+npm run check-panels            # ditto: renders panels against the real JSON
 ```
 
 `tests/test_aggregator.py` pins the invariant most likely to break silently: a
@@ -388,8 +391,25 @@ post with two topics appears in both topic rows but is counted **once** in the
 nothing in the UI would reveal it. The tests run against a sentinel hour in
 2001 so real and seeded data cannot contaminate the hand-counted assertions.
 
-`npm run smoke` server-side renders the app against the live API to catch
-render crashes that a successful bundle build does not reveal.
+`npm run smoke` server-side renders the app with no data, so every panel is in
+its loading state. It catches render crashes that a successful bundle build
+does not, and asserts all nine panels are present by name *and* by count.
+
+`npm run check-panels` renders each panel against the JSON the exporter
+actually wrote. The division of labour matters: `check-keys` proves the files
+exist at the paths the UI asks for, `check-panels` proves the panels can read
+what is inside them. A field renamed in the API passes the first and fails the
+second. Recharts is swapped for `recharts-stub.jsx`, which emits each chart
+component as a div carrying its `dataKey` / `stackId`, so the check can assert
+what the chart was built from rather than only that it did not throw.
+
+Neither one sees the page. `node shoot.mjs` does: it serves `dist/` and
+screenshots it light, dark and at 390px. It is not in CI and Playwright is
+deliberately not a dependency — set `PLAYWRIGHT_MODULE` to an existing install.
+Run it when panels change. It has already caught two things the other checks
+could not: a stale export, and every chart rendering blank because a full-page
+capture restarts Recharts' entry animation (the app now honours
+`prefers-reduced-motion`, which fixes both the capture and the accessibility).
 
 `npm run check-keys` is the cross-language guard. The static file naming is
 implemented twice — `static_key()` in Python, `staticKey()` in JavaScript —
@@ -407,11 +427,14 @@ the hourly workflow runs it before deploying.
    checks of real output look right — sarcasm handled, an SEO spam video
    correctly flagged `is_about_ai: false` — but "looks right" is not a
    measurement. Until labelled, classifier accuracy is an assumption.
-2. **Six of nine panels are not built**: using vs avoiding, AI vs SI, by
-   platform, rising words/emojis, reality check, events. All six already have
-   working API endpoints.
-3. **No visual check of the frontend.** It builds and server-side renders
-   without crashing, but nobody has opened it in a browser.
+2. **Two panels have no data to show.** The `events` and `survey_points`
+   tables are empty, so panel 8 (reality check) renders its empty state and
+   panel 2 draws no event markers. Both are hand-entered by design — the
+   brief calls for published survey figures with links, which cannot be
+   generated. The rendering for both is built and tested.
+3. **The rising-terms comparison has no baseline yet.** Panel 7 needs twice
+   its period in history before "rising" means anything; until then it says so
+   on the panel and shows counts only.
 4. **Cache read/write prices** in `classifier/cost.py` are the standard 0.1x
    and 1.25x input multipliers, not separately published figures. Verify
    against the first real invoice.

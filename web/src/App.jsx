@@ -7,6 +7,15 @@ import {
   SegmentedBar,
   TopicBars,
 } from "./components.jsx";
+import {
+  BarStack,
+  EventList,
+  RealityCheck,
+  RisingTerms,
+  StanceArea,
+  StanceTable,
+  snapEventsToBuckets,
+} from "./panels.jsx";
 
 const TRACK_LABELS = {
   all: "All AI talk",
@@ -43,6 +52,7 @@ function Card({ title, note, children }) {
 export default function App() {
   const [track, setTrack] = useState("all");
   const [showTable, setShowTable] = useState(false);
+  const [showStance, setShowStance] = useState(false);
 
   // Every parameter is passed explicitly, including the ones whose value
   // equals the API's default. In static mode the parameters ARE the filename
@@ -62,6 +72,20 @@ export default function App() {
     () => get("/api/mood/by-topic", { track, source: "all", hours: 168 }),
     [track],
   );
+  const stance = useAsync(
+    () => get("/api/stance/series", { track, source: "all", days: 30, bucket: "day" }),
+    [track],
+  );
+  // Panel 5 compares the two tracks with each other, so it is not filtered by
+  // the track selector - that would leave one bar comparing itself.
+  const tracks = useAsync(() => get("/api/tracks", { hours: 168 }), []);
+  const sources = useAsync(() => get("/api/sources", { track, hours: 168 }), [track]);
+  const words = useAsync(
+    () => get("/api/words", { track, source: "all", days: 7 }),
+    [track],
+  );
+  const surveys = useAsync(() => get("/api/reality-check"), []);
+  const events = useAsync(() => get("/api/events", { days: 90 }), []);
 
   const order = useMemo(
     () =>
@@ -77,6 +101,50 @@ export default function App() {
     [meta.data],
   );
   const minSlice = meta.data?.min_slice_posts ?? 30;
+
+  // Panel 7 compares this period with the one before it. If the archive is
+  // younger than two periods, the previous period is empty and every term
+  // looks "new" - which would read as a surge that never happened.
+  const baselineComplete = useMemo(() => {
+    const from = meta.data?.history_from;
+    if (!from) return false;
+    const periodDays = words.data?.period_days ?? 7;
+    const needed = Date.now() - periodDays * 2 * 86400000;
+    return Date.parse(from) <= needed;
+  }, [meta.data, words.data]);
+
+  const eventsInSeries = useMemo(
+    () => snapEventsToBuckets(events.data?.events ?? [], series.data?.points ?? []),
+    [events.data, series.data],
+  );
+
+  const trackUnits = useMemo(
+    () =>
+      (tracks.data?.tracks ?? []).map((t) => ({
+        key: t.track,
+        title: TRACK_LABELS[t.track] ?? t.track,
+        post_count: t.post_count,
+        low_sample: t.low_sample,
+        shares: t.shares,
+        counts: t.counts,
+        subtitle: t.avg_intensity ? `average intensity ${t.avg_intensity}/5` : "",
+      })),
+    [tracks.data],
+  );
+
+  const sourceUnits = useMemo(
+    () =>
+      (sources.data?.sources ?? []).map((s) => ({
+        key: s.source,
+        title: s.source,
+        post_count: s.post_count,
+        low_sample: s.low_sample,
+        shares: s.shares,
+        counts: s.counts,
+        subtitle: s.label,
+      })),
+    [sources.data],
+  );
 
   const dominant = useMemo(() => {
     if (!now.data?.shares) return null;
@@ -177,11 +245,15 @@ export default function App() {
         {series.loading ? (
           <p className="note">Loading…</p>
         ) : (
-          <EmotionSmallMultiples
-            points={series.data?.points ?? []}
-            order={order}
-            minSlice={minSlice}
-          />
+          <>
+            <EmotionSmallMultiples
+              points={series.data?.points ?? []}
+              order={order}
+              minSlice={minSlice}
+              eventBuckets={eventsInSeries.map((e) => e.bucket)}
+            />
+            <EventList events={eventsInSeries} />
+          </>
         )}
       </Card>
 
@@ -198,6 +270,76 @@ export default function App() {
             labels={TOPIC_LABELS}
             minSlice={minSlice}
           />
+        )}
+      </Card>
+
+      <Card
+        title="Using it, or avoiding it"
+        note="What people say about their own relationship with AI, by day. Days with too few posts are left as gaps rather than drawn."
+      >
+        {stance.loading ? (
+          <p className="note">Loading…</p>
+        ) : (
+          <>
+            <StanceArea points={stance.data?.points ?? []} minSlice={minSlice} />
+            <button
+              className="toggle"
+              style={{ marginTop: 14 }}
+              onClick={() => setShowStance((v) => !v)}
+              aria-expanded={showStance}
+            >
+              {showStance ? "Hide numbers" : "Show numbers"}
+            </button>
+            {showStance ? <StanceTable points={stance.data?.points ?? []} /> : null}
+          </>
+        )}
+      </Card>
+
+      <Card
+        title="AI generally vs superintelligence"
+        note="The same emotion mix for each track, over the last 7 days. Posts are assigned by keyword, so a post mentioning both counts as superintelligence. This panel ignores the selector above, since it is the comparison."
+      >
+        {tracks.loading ? (
+          <p className="note">Loading…</p>
+        ) : (
+          <BarStack units={trackUnits} order={order} minSlice={minSlice} />
+        )}
+      </Card>
+
+      <Card
+        title="By platform"
+        note="The same emotions per source, over the last 7 days. These are different audiences, not a sample of one population, so the differences between them are partly differences between the platforms themselves."
+      >
+        {sources.loading ? (
+          <p className="note">Loading…</p>
+        ) : (
+          <BarStack units={sourceUnits} order={order} minSlice={minSlice} />
+        )}
+      </Card>
+
+      <Card
+        title="Rising words and emojis"
+        note={`Most prominent terms over the last ${
+          words.data?.period_days ?? 7
+        } days, against the ${words.data?.period_days ?? 7} days before. Drawn from each hour's top terms, so this ranks what stood out, not every word used.`}
+      >
+        {words.loading ? (
+          <p className="note">Loading…</p>
+        ) : (
+          <RisingTerms
+            terms={words.data?.keywords ?? []}
+            emojis={words.data?.emojis ?? []}
+            baselineComplete={baselineComplete}
+            periodDays={words.data?.period_days ?? 7}
+          />
+        )}
+      </Card>
+
+      <Card title="Reality check" note={surveys.data?.note}>
+        {surveys.loading ? (
+          <p className="note">Loading…</p>
+        ) : (
+          <RealityCheck points={surveys.data?.points ?? []} />
         )}
       </Card>
 

@@ -5,12 +5,13 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { EMOTION_LABELS, emotionColor, pct } from "./api.js";
+import { EMOTION_LABELS, animate, emotionColor, pct } from "./api.js";
 
 const AXIS = { fontSize: 11, fill: "var(--ink-2)" };
 
@@ -134,7 +135,12 @@ function SparkTooltip({ active, payload, label, emotion }) {
    Each panel is a single series, so there is no colour-telling-apart problem
    and each emotion's own trend is readable instead of being a band whose
    thickness you have to estimate inside a stack. */
-export function EmotionSmallMultiples({ points, order, minSlice }) {
+export function EmotionSmallMultiples({
+  points,
+  order,
+  minSlice,
+  eventBuckets = [],
+}) {
   if (!points?.length) {
     return <LowSample count={0} min={minSlice} what="hours" />;
   }
@@ -178,6 +184,20 @@ export function EmotionSmallMultiples({ points, order, minSlice }) {
                   strokeDasharray="0"
                 />
                 <XAxis dataKey="t" hide />
+                {/* Event markers. Drawn unlabelled: seven 92px panels cannot
+                    carry seven text labels, so the names are listed once
+                    below the panel instead. Buckets are pre-snapped by
+                    snapEventsToBuckets - a ReferenceLine whose x is not an
+                    exact category value does not render at all. */}
+                {eventBuckets.map((bucket, i) => (
+                  <ReferenceLine
+                    key={`${bucket}-${i}`}
+                    x={bucket}
+                    stroke="var(--axis)"
+                    strokeDasharray="3 3"
+                    strokeWidth={1}
+                  />
+                ))}
                 {/* One shared 0-max domain would flatten the small emotions;
                     a per-panel domain would imply they are comparable in
                     size. 0-60% is a fixed scale wide enough for every
@@ -201,6 +221,7 @@ export function EmotionSmallMultiples({ points, order, minSlice }) {
                   strokeWidth={2}
                   fill={`url(#fill-${emotion})`}
                   dot={false}
+                  isAnimationActive={animate()}
                   activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--surface)" }}
                 />
               </AreaChart>
@@ -282,6 +303,7 @@ export function TopicBars({ topics, order, labels, minSlice }) {
             key={emotion}
             dataKey={emotion}
             stackId="a"
+            isAnimationActive={animate()}
             fill={emotionColor(emotion)}
             // 2px surface gap between segments.
             stroke="var(--surface)"

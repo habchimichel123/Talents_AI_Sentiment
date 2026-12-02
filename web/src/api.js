@@ -89,15 +89,44 @@ export const TOPIC_LABELS = {
   other: "Other",
 };
 
-// Read the emotion colour from the CSS custom properties, so light and dark
-// mode are driven by one source of truth (styles.css) rather than duplicated
-// in JS. Recharts needs concrete values, not var() references.
-export function emotionColor(emotion) {
+// Read a colour from the CSS custom properties, so light and dark mode are
+// driven by one source of truth (styles.css) rather than duplicated in JS.
+// Recharts needs concrete values, not var() references.
+function cssColor(name) {
   if (typeof window === "undefined") return "#888888";
   const value = getComputedStyle(document.documentElement)
-    .getPropertyValue(`--e-${emotion}`)
+    .getPropertyValue(name)
     .trim();
   return value || "#888888";
+}
+
+export function emotionColor(emotion) {
+  return cssColor(`--e-${emotion}`);
+}
+
+// Stances get their own hues rather than borrowing the emotion ones: these
+// are a different set of entities, and reusing a colour across two taxonomies
+// invites reading "orange" as excitement in a chart that has no emotions in
+// it. Both ramps are drawn from the same validated steps. Unlike the emotion
+// colours, these are not mirrored in common/config.py - the art layer reads
+// emotion mix, not stance, so there is no second consumer to keep in sync.
+export function stanceColor(stance) {
+  return cssColor(`--s-${stance}`);
+}
+
+// Magnitude, not identity: one hue, used for the rising-terms bars.
+export function magnitudeColor() {
+  return cssColor("--e-trust");
+}
+
+// Recharts animates marks in from zero on mount AND on every resize. Honour
+// the OS setting, which is both the accessible behaviour and the only way a
+// full-page screenshot is deterministic: resizing the viewport to capture it
+// restarts the animation, so the capture lands on frame zero and the chart
+// looks empty.
+export function animate() {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export function pct(share) {

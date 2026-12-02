@@ -16,3 +16,4 @@ data/
 
 # Generated hourly by `python -m exporter.build_static`; never committed.
 web/public/api/
+web/shots/

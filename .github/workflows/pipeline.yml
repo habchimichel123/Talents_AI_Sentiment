@@ -131,6 +131,10 @@ jobs:
           # else, so it is checked before the deploy rather than discovered
           # by a visitor.
           npm run check-keys
+          # Renders every panel against the JSON the exporter just wrote. The
+          # keys check proves the files exist; this proves the panels can read
+          # them. A field renamed in the API passes the first and fails here.
+          npm run check-panels
           npm run build
 
       - name: Deploy to Cloudflare Pages

@@ -18,6 +18,14 @@
   --e-resignation: #ee7fac;
   --e-humor: #f2a600;
 
+  /* Stance colours. Validated as a 4-slot categorical palette in stack order
+     (using, forced, avoiding, observing); the light steps carry a contrast
+     warning, which the legend, direct labels and table view discharge. */
+  --s-using: #257de0;
+  --s-forced: #f2a600;
+  --s-avoiding: #6a4ce2;
+  --s-observing: #00b894;
+
   --radius: 10px;
   --maxw: 1100px;
 }
@@ -39,6 +47,11 @@
     --e-trust: #338ced;
     --e-resignation: #e24d8b;
     --e-humor: #d28e05;
+
+  --s-using: #338ced;
+  --s-forced: #d28e05;
+  --s-avoiding: #9887ef;
+  --s-observing: #00a888;
   }
 }
 
@@ -58,6 +71,11 @@
   --e-trust: #338ced;
   --e-resignation: #e24d8b;
   --e-humor: #d28e05;
+
+  --s-using: #338ced;
+  --s-forced: #d28e05;
+  --s-avoiding: #9887ef;
+  --s-observing: #00a888;
 }
 
 * {
@@ -371,6 +389,184 @@ footer.site a {
   border-radius: var(--radius);
   padding: 14px 16px;
   font-size: 0.88rem;
+}
+
+/* --- Panels 5 & 6: a stack of segmented bars, one per track or platform --- */
+.barstack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.barstack .unit h3 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 0 0 1px;
+}
+
+.barstack .unit .cap {
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  margin: 0 0 8px;
+}
+
+/* --- Panel 7: rising terms --- */
+.terms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 22px;
+}
+
+.terms h3 {
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin: 0 0 10px;
+}
+
+.termrow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 7px;
+}
+
+.termrow .name {
+  font-size: 0.84rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.termrow .name .text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.termrow .n {
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.termrow .track {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--grid);
+  overflow: hidden;
+}
+
+.termrow .track span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+  flex: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 11px 4px 9px;
+  font-size: 0.82rem;
+}
+
+.chip .glyph {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.chip .n {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Panel 8: reality check --- */
+table.surveys {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+table.surveys th,
+table.surveys td {
+  text-align: left;
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+table.surveys th {
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
+table.surveys td.v {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+table.surveys a {
+  color: var(--e-trust);
+}
+
+/* An empty panel states why it is empty rather than rendering nothing. */
+.empty {
+  border: 1px dashed var(--axis);
+  border-radius: 8px;
+  padding: 14px;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+/* --- Event markers under the time series --- */
+.events {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.events li::before {
+  content: "";
+  display: inline-block;
+  width: 0;
+  height: 9px;
+  border-left: 2px dashed var(--axis);
+  margin-right: 7px;
+  vertical-align: -1px;
+}
+
+.events a {
+  color: var(--e-trust);
 }
 
 @media (max-width: 560px) {
