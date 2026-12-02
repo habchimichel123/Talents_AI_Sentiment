@@ -163,13 +163,20 @@ try {
   );
 
   // --- Panel 8 ------------------------------------------------------------
-  // Currently empty, so this asserts the empty state - the state it ships in.
+  // The figures and the event markers are curated in scripts/seed_*.py and
+  // applied to the database by the workflow. Asserting only "renders without
+  // throwing" would accept the empty state, which is exactly what a deploy
+  // looks like when the seeders never ran against THIS database - the panel
+  // would quietly ship blank and every other check would still pass.
   const survey = load("reality-check/index.json");
-  check(
-    "RealityCheck",
-    r(P.RealityCheck, { points: survey.points }),
-    survey.points.length ? "<table" : "No survey figures",
-  );
+  if (!survey.points.length) {
+    bad++;
+    console.log(
+      "  MISS  RealityCheck has no figures — run `python -m scripts.seed_surveys`" +
+        " against this database (the workflow does it after Migrate)",
+    );
+  }
+  check("RealityCheck", r(P.RealityCheck, { points: survey.points }), "<table");
 
   // --- Event markers on panel 2 -------------------------------------------
   const series = load(
@@ -177,6 +184,14 @@ try {
   );
   const events = load("events/days-90.json");
   const pts = series.points;
+
+  if (!events.events.length) {
+    bad++;
+    console.log(
+      "  MISS  no event markers — run `python -m scripts.seed_events` against" +
+        " this database (the workflow does it after Migrate)",
+    );
+  }
 
   // Synthetic events first, so this can never pass vacuously on an empty
   // events table. The three are the boundary cases: mid-series (must snap),
