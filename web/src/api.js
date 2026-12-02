@@ -26,8 +26,27 @@ function liveUrl(path, params) {
   return url;
 }
 
+// The export the page is currently showing, as its `generated_at` string.
+//
+// Data files are served with `max-age=300` (see web/public/_headers), which
+// is right for first-time visitors and wrong for a page that has just been
+// told a new export exists: without this the browser answers the refetch
+// from its own cache, so the live strip announces "new data" beside numbers
+// that have not moved. Caught by live-check.mjs, not by anything static.
+//
+// A version STAMP rather than a timestamp or `no-store`: the URL changes
+// only when the data actually changes, so each export is still cached hard
+// at the edge and by the browser, and repeat visits inside an hour stay
+// free. Cache-busting every request would throw that away.
+let dataVersion = null;
+
+export function setDataVersion(version) {
+  dataVersion = version;
+}
+
 export async function get(path, params = {}) {
   const url = MODE === "static" ? staticUrl(path, params) : liveUrl(path, params);
+  if (dataVersion) url.searchParams.set("v", dataVersion);
   const resp = await fetch(url, { headers: { Accept: "application/json" } });
   if (!resp.ok) {
     let detail = `${resp.status} ${resp.statusText}`;

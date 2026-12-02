@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "smoke": "node ssr-smoke.mjs",
     "check-keys": "node check-static-keys.mjs",
-    "check-panels": "node panels-smoke.mjs"
+    "check-panels": "node panels-smoke.mjs",
+    "check-live": "node live-check.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

@@ -120,6 +120,100 @@ h1 {
   margin: 0;
 }
 
+/* --- Live status strip --- */
+.livebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 14px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+
+.livebar .pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--e-neutral);
+}
+
+/* The dot is never the only signal: the text beside it always says the same
+   thing in words, because "is it green or amber" is not readable for
+   everyone and is invisible in a screen reader. */
+.livebar.late .pulse {
+  background: var(--e-humor);
+}
+.livebar.stale .pulse,
+.livebar.unknown .pulse {
+  background: var(--e-anger);
+}
+
+.livebar.fresh .pulse {
+  animation: live-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+/* A dot that throbs forever is exactly what the setting is for. */
+@media (prefers-reduced-motion: reduce) {
+  .livebar.fresh .pulse {
+    animation: none;
+  }
+}
+
+.livebar .live-sub {
+  color: var(--ink-2);
+  opacity: 0.8;
+}
+
+.livebar .live-new {
+  background: var(--e-neutral);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* --- "Since you were last here" --- */
+.since {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--e-neutral);
+  border-radius: var(--radius);
+  padding: 11px 14px;
+  margin-top: 14px;
+  font-size: 0.84rem;
+  color: var(--ink-2);
+}
+
+.since strong {
+  color: var(--ink);
+}
+
+.since .swatch {
+  display: inline-block;
+  vertical-align: -1px;
+}
+
 /* The scope statement is required to be visible, not tucked away. */
 .scope {
   background: var(--surface);

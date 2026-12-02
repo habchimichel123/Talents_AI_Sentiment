@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { EMOTION_LABELS, TOPIC_LABELS, get, pct } from "./api.js";
+import { CountUp, LiveBar, SinceLastVisit, useLiveManifest } from "./LiveBar.jsx";
+import { changesSince, readLastSeen, writeLastSeen } from "./live.js";
 import {
   DataTable,
   EmotionSmallMultiples,
@@ -30,10 +32,17 @@ function useAsync(fn, deps) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
   useEffect(() => {
     let alive = true;
-    setState((s) => ({ ...s, loading: true, error: null }));
+    // Keep the previous data visible while refetching. An hourly refresh
+    // that blanked every panel back to "Loading..." would make the page feel
+    // less current, not more - and `loading` is only read to decide the
+    // FIRST paint, so panels swap values in place instead of flickering.
+    setState((s) => ({ ...s, loading: s.data === null, error: null }));
     fn()
       .then((data) => alive && setState({ loading: false, data, error: null }))
-      .catch((error) => alive && setState({ loading: false, data: null, error }));
+      .catch(
+        (error) =>
+          alive && setState((s) => ({ loading: false, data: s.data, error })),
+      );
     return () => {
       alive = false;
     };
@@ -54,6 +63,11 @@ function Card({ title, note, children }) {
 
 export default function App() {
   const [track, setTrack] = useState("all");
+  // `version` changes only when the exporter has written a new snapshot, so
+  // adding it to the dependency lists below refetches on a real update and
+  // never on a poll that found nothing.
+  const live = useLiveManifest();
+  const v = live.version;
   const [showTable, setShowTable] = useState(false);
   const [showStance, setShowStance] = useState(false);
 
@@ -62,34 +76,34 @@ export default function App() {
   // (see staticKey.js), so an omitted `source: "all"` asks for a file the
   // exporter never wrote and 404s, while working fine against a live API that
   // fills the default in. `npm run check-keys` parses these very call sites.
-  const meta = useAsync(() => get("/api/meta"), []);
+  const meta = useAsync(() => get("/api/meta"), [v]);
   const now = useAsync(
     () => get("/api/mood/now", { track, source: "all", hours: 24 }),
-    [track],
+    [track, v],
   );
   const series = useAsync(
     () => get("/api/mood/series", { track, source: "all", topic: "all", bucket: "day", days: 30 }),
-    [track],
+    [track, v],
   );
   const byTopic = useAsync(
     () => get("/api/mood/by-topic", { track, source: "all", hours: 168 }),
-    [track],
+    [track, v],
   );
   const stance = useAsync(
     () => get("/api/stance/series", { track, source: "all", days: 30, bucket: "day" }),
-    [track],
+    [track, v],
   );
   // Panel 5 compares the two tracks with each other, so it is not filtered by
   // the track selector - that would leave one bar comparing itself.
-  const tracks = useAsync(() => get("/api/tracks", { hours: 168 }), []);
-  const sources = useAsync(() => get("/api/sources", { track, hours: 168 }), [track]);
+  const tracks = useAsync(() => get("/api/tracks", { hours: 168 }), [v]);
+  const sources = useAsync(() => get("/api/sources", { track, hours: 168 }), [track, v]);
   const words = useAsync(
     () => get("/api/words", { track, source: "all", days: 7 }),
-    [track],
+    [track, v],
   );
-  const surveys = useAsync(() => get("/api/reality-check"), []);
-  const events = useAsync(() => get("/api/events", { days: 90 }), []);
-  const attention = useAsync(() => get("/api/attention", { days: 30 }), []);
+  const surveys = useAsync(() => get("/api/reality-check"), [v]);
+  const events = useAsync(() => get("/api/events", { days: 90 }), [v]);
+  const attention = useAsync(() => get("/api/attention", { days: 30 }), [v]);
 
   const order = useMemo(
     () =>
@@ -157,6 +171,33 @@ export default function App() {
     [sources.data],
   );
 
+  // Remember the headline numbers per viewer, so the next visit can say what
+  // moved. Read once on mount: reading it later would compare the snapshot
+  // with itself after the first write.
+  const [lastSeen] = useState(() => readLastSeen());
+  const [dismissed, setDismissed] = useState(false);
+
+  const snapshot = useMemo(() => {
+    if (!live.generatedAt || !now.data?.shares || !meta.data) return null;
+    return {
+      generatedAt: live.generatedAt,
+      at: new Date().toISOString(),
+      shares: now.data.shares,
+      postsTotal: meta.data.posts_total ?? 0,
+    };
+  }, [live.generatedAt, now.data, meta.data]);
+
+  const change = useMemo(
+    () => (dismissed ? null : changesSince(lastSeen, snapshot)),
+    [lastSeen, snapshot, dismissed],
+  );
+
+  useEffect(() => {
+    // Written after the comparison above has been made against the OLD value
+    // in `lastSeen`, which was captured on mount.
+    if (snapshot) writeLastSeen(snapshot);
+  }, [snapshot]);
+
   const dominant = useMemo(() => {
     if (!now.data?.shares) return null;
     const entries = Object.entries(now.data.shares);
@@ -201,6 +242,14 @@ export default function App() {
           </select>
         </div>
       </header>
+
+      <LiveBar
+        generatedAt={live.generatedAt}
+        justUpdated={live.justUpdated}
+        latestHour={meta.data?.latest_hour}
+      />
+
+      <SinceLastVisit change={change} onDismiss={() => setDismissed(true)} />
 
       {/* Required by the brief: this must appear on the site, not be buried. */}
       <p className="scope">{meta.data?.scope_statement}</p>
@@ -383,19 +432,19 @@ export default function App() {
         <div className="statgrid">
           <div className="stat">
             <div className="v">
-              {(meta.data?.posts_total ?? 0).toLocaleString()}
+              <CountUp value={meta.data?.posts_total ?? 0} />
             </div>
             <div className="k">posts collected</div>
           </div>
           <div className="stat">
             <div className="v">
-              {(meta.data?.posts_24h ?? 0).toLocaleString()}
+              <CountUp value={meta.data?.posts_24h ?? 0} />
             </div>
             <div className="k">in the last 24h</div>
           </div>
           <div className="stat">
             <div className="v">
-              {(meta.data?.posts_labelled ?? 0).toLocaleString()}
+              <CountUp value={meta.data?.posts_labelled ?? 0} />
             </div>
             <div className="k">classified</div>
           </div>

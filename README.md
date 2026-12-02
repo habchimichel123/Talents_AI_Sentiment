@@ -107,6 +107,8 @@ before any of the art work began.
 | `common/keywords.py` | **The one keyword list.** Every collector imports it. |
 | `common/config.py` | Settings, the taxonomy, the validated colour palette |
 | `collectors/` | One module per source, all yielding the same shape |
+| `collectors/wikipedia.py` | The exception: pageviews, not posts, own table |
+| `web/src/live.js` | Freshness, polling and the per-viewer "what changed" |
 | `classifier/rubric.py` | The prompt, the JSON schema, `RUBRIC_VERSION` |
 | `classifier/cost.py` | Pricing table, spend ledger, the hard cap |
 | `classifier/evaluate.py` | Scores the rubric against the hand-labelled test set |
@@ -376,7 +378,7 @@ Secrets live in the platform, never in the repo. Set up a nightly export of
 ## Testing
 
 ```bash
-python -m pytest tests/ -q      # 131 tests; DB tests skip if Docker is down
+python -m pytest tests/ -q      # 184 tests; DB tests skip if Docker is down
 python -m ruff check .
 
 # Static export: call every handler and report, writing nothing.
@@ -385,6 +387,7 @@ python -m exporter.build_static --dry-run
 cd web && npm run build && npm run smoke
 npm run check-keys              # needs a prior non-dry-run export
 npm run check-panels            # ditto: renders panels against the real JSON
+npm run check-live              # needs a browser; see below
 ```
 
 `tests/test_aggregator.py` pins the invariant most likely to break silently: a
@@ -404,6 +407,15 @@ what is inside them. A field renamed in the API passes the first and fails the
 second. Recharts is swapped for `recharts-stub.jsx`, which emits each chart
 component as a div carrying its `dataKey` / `stackId`, so the check can assert
 what the chart was built from rather than only that it did not throw.
+
+`npm run check-live` is the only check that exercises the live-refresh
+behaviour, and it needs a real browser because that behaviour is entirely
+about what happens over time in one: poll the manifest, notice a new export,
+refetch, swap the numbers in place without a reload. It publishes a fake
+export into `dist/` and asserts the page picks it up. It caught a production
+bug no static check could reach - the page announced "new data" while the
+browser answered the refetch from its own `max-age=300` cache, so the numbers
+did not move. Data URLs now carry a version stamp.
 
 Neither one sees the page. `node shoot.mjs` does: it serves `dist/` and
 screenshots it light, dark and at 390px. It is not in CI and Playwright is
