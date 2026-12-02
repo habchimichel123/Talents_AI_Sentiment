@@ -26,13 +26,21 @@ import time
 
 import httpx
 
-from collectors.gdelt import API, MAX_RECORDS, QUERIES, THROTTLE_SECONDS, _decode
+from collectors.gdelt import API, QUERIES, THROTTLE_SECONDS, _decode
 from common.config import settings
 from common.keywords import match_track
 
 # What the source needs to clear to be worth including. min_slice_posts is 30
 # per slice; a source that cannot reach that in a week is decoration.
 USEFUL_PER_HOUR = 5
+
+# GDELT's own ceiling, and the reason this does not reuse the collector's
+# setting. A first run asked for 75 records over a 24h window and got back
+# exactly 75 - the cap, not the volume - so the per-hour figure was a lower
+# bound on a truncated sample and the verdict drawn from it meant nothing.
+# Ask for the maximum, and say so loudly if the answer still comes back at
+# the cap.
+MAX_RECORDS = 250
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,6 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     st = settings()
     hours = int(args.timespan.rstrip("hd")) * (24 if args.timespan.endswith("d") else 1)
     total = 0
+    per_query_counts: list[int] = []
     passed: list[str] = []
     rejected: list[str] = []
     seen_urls: set[str] = set()
@@ -70,7 +79,10 @@ def main(argv: list[str] | None = None) -> int:
             except Exception as exc:  # noqa: BLE001 - this is a diagnostic
                 print(f"query {i}: {type(exc).__name__}: {exc}")
                 continue
-            for article in payload.get("articles") or []:
+            articles = payload.get("articles") or []
+            per_query_counts.append(len(articles))
+            print(f"query {i}: {len(articles)} articles returned")
+            for article in articles:
                 url = article.get("url")
                 if not url or url in seen_urls:
                     continue
@@ -85,6 +97,7 @@ def main(argv: list[str] | None = None) -> int:
 
     rate = len(passed) / total
     per_hour = len(passed) / max(1, hours)
+    truncated = any(c >= MAX_RECORDS for c in per_query_counts)
     print(f"\nwindow          {args.timespan} ({hours}h)")
     print(f"articles        {total} unique")
     print(f"pass gate       {len(passed)} ({rate:.0%})")
@@ -95,6 +108,14 @@ def main(argv: list[str] | None = None) -> int:
     print(f"\nSample REJECTED ({min(6, len(rejected))} of {len(rejected)}):")
     for t in rejected[:6]:
         print(f"  - {t[:96]}")
+
+    if truncated:
+        print()
+        print(f"INCONCLUSIVE: a query returned the full {MAX_RECORDS}-record cap,")
+        print("so this is a LOWER BOUND, not the volume. Rerun with a shorter")
+        print("--timespan (try 1h) so the cap does not bind.")
+        print(f"It does establish that {rate:.0%} of headlines pass the gate.")
+        return 2
 
     verdict = "WORTH ENABLING" if per_hour >= USEFUL_PER_HOUR else "NOT WORTH ENABLING"
     print(f"\n{verdict}: {per_hour:.1f} usable posts/hour vs a {USEFUL_PER_HOUR}/hour bar.")
