@@ -178,6 +178,29 @@ try {
   }
   check("RealityCheck", r(P.RealityCheck, { points: survey.points }), "<table");
 
+  // --- Attention panel -----------------------------------------------------
+  const attention = load("attention/days-30.json");
+  if (!attention.total.length) {
+    bad++;
+    console.log(
+      "  MISS  attention has no pageview data — run the `attention` pipeline" +
+        " stage against this database",
+    );
+  }
+  check(
+    "Attention",
+    r(P.Attention, {
+      total: attention.total,
+      articles: attention.articles,
+      caveat: attention.caveat,
+    }),
+    // The caveat is the panel's honesty requirement: pageviews are attention,
+    // not opinion. If it ever stops rendering, the chart starts implying
+    // something it cannot support.
+    "attention, not opinion",
+    attention.articles[0]?.label ?? "Which pages",
+  );
+
   // --- Event markers on panel 2 -------------------------------------------
   const series = load(
     "mood/series/bucket-day_days-30_source-all_topic-all_track-all.json",

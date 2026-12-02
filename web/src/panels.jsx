@@ -340,6 +340,121 @@ export function RisingTerms({ terms, emojis, baselineComplete, periodDays }) {
   );
 }
 
+/* Panel 10: Wikipedia pageviews.
+ *
+ * The only panel here that is not about how people feel, so it is drawn to
+ * look different on purpose - one line and a ranked list, no emotion colours
+ * anywhere - and the API's own caveat is printed above it rather than
+ * paraphrased.
+ *
+ * One series, not seven. A line per article would need seven categorical
+ * hues that nobody can tell apart at a glance, and would also invite reading
+ * the small pages against the big ones when ChatGPT alone is three times
+ * every other page combined. The total is the trend; the ranked bars carry
+ * the composition, as magnitude in a single hue.
+ */
+function AttentionTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="tooltip">
+      <div className="t-title">{shortDate(label)}</div>
+      <div className="t-row">
+        <span className="lab">Pageviews</span>
+        <span className="val">
+          {Number(payload[0].value).toLocaleString()}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function Attention({ total, articles, caveat }) {
+  const series = total ?? [];
+  const list = articles ?? [];
+  if (!series.length) {
+    return (
+      <Empty>
+        No pageview data yet. Wikipedia publishes daily counts about a day
+        behind, so this fills in after the first run that reaches it.
+      </Empty>
+    );
+  }
+  const colour = magnitudeColor();
+  const top = list.reduce((a, x) => Math.max(a, x.total), 1);
+
+  return (
+    <>
+      <Empty>{caveat}</Empty>
+      <div style={{ marginTop: 16 }}>
+        <ResponsiveContainer width="100%" height={200}>
+          <AreaChart
+            data={series}
+            margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+          >
+            <defs>
+              <linearGradient id="fill-attention" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={colour} stopOpacity={0.3} />
+                <stop offset="100%" stopColor={colour} stopOpacity={0.04} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke="var(--grid)" vertical={false} />
+            <XAxis
+              dataKey="t"
+              tickFormatter={shortDate}
+              tick={AXIS}
+              axisLine={{ stroke: "var(--axis)" }}
+              tickLine={false}
+              minTickGap={24}
+            />
+            <YAxis
+              width={54}
+              tick={AXIS}
+              axisLine={false}
+              tickLine={false}
+              tickFormatter={(v) =>
+                v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)
+              }
+            />
+            <Tooltip
+              content={<AttentionTooltip />}
+              cursor={{ stroke: "var(--axis)", strokeWidth: 1 }}
+            />
+            <Area
+              type="monotone"
+              dataKey="views"
+              stroke={colour}
+              strokeWidth={2}
+              fill="url(#fill-attention)"
+              dot={false}
+              isAnimationActive={animate()}
+              activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--surface)" }}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      <h3 style={{ fontSize: "0.85rem", margin: "16px 0 10px" }}>
+        Which pages, over this period
+      </h3>
+      {list.map((a) => (
+        <div className="termrow" key={a.article}>
+          <span className="name">
+            <span className="text">{a.label}</span>
+          </span>
+          <span className="n">{a.total.toLocaleString()}</span>
+          <span className="track">
+            <span
+              style={{
+                width: `${Math.max(2, (a.total / top) * 100)}%`,
+                background: colour,
+              }}
+            />
+          </span>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /* Panel 8: published survey figures beside our own numbers.
    Deliberately a table, not a chart. These measure different populations and
    different questions, so plotting them on one axis next to our shares would

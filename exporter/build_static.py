@@ -128,6 +128,7 @@ def _specs() -> list[Spec]:
         ),
         Spec("/api/reality-check", api.reality_check, [{}]),
         Spec("/api/events", api.events, grid(days=[90])),
+        Spec("/api/attention", api.attention, grid(days=[30])),
     ]
 
 

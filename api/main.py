@@ -555,6 +555,67 @@ def events(days: int = Query(90, ge=1, le=1000)) -> dict:
     }
 
 
+@app.get("/api/attention")
+@cached
+def attention(days: int = Query(30, ge=1, le=400)) -> dict:
+    """Wikipedia pageviews: how many people looked AI topics up.
+
+    A different kind of measurement from every other endpoint here, and the
+    response says so in `caveat` rather than leaving the UI to remember. The
+    posting sources only ever show people who chose to post; this shows
+    people who went looking and said nothing. It carries no emotion, because
+    a pageview has none - a spike is as consistent with alarm as with
+    enthusiasm.
+    """
+    with conn() as c:
+        rows = c.execute(
+            """
+            select article, day, views
+            from attention
+            where day > current_date - make_interval(days => %s)
+            order by day
+            """,
+            (days,),
+        ).fetchall()
+
+    by_article: dict[str, list[dict]] = {}
+    totals: dict[str, int] = {}
+    for r in rows:
+        by_article.setdefault(r["article"], []).append(
+            {"t": r["day"].isoformat(), "views": r["views"]}
+        )
+        totals[r["article"]] = totals.get(r["article"], 0) + r["views"]
+
+    # Daily total across all tracked pages, which is the headline line.
+    per_day: dict[str, int] = {}
+    for r in rows:
+        key = r["day"].isoformat()
+        per_day[key] = per_day.get(key, 0) + r["views"]
+
+    return {
+        "window_days": days,
+        "caveat": (
+            "Pageviews measure attention, not opinion. A rise means more "
+            "people looked these pages up, which is as consistent with alarm "
+            "as with enthusiasm. Counts are daily, lag about a day, and are "
+            "revised as Wikipedia filters out automated traffic."
+        ),
+        # Biggest first, so the UI does not have to decide what matters.
+        "articles": [
+            {
+                "article": name,
+                "label": name.replace("_", " "),
+                "total": totals[name],
+                "points": points,
+            }
+            for name, points in sorted(
+                by_article.items(), key=lambda kv: totals[kv[0]], reverse=True
+            )
+        ],
+        "total": [{"t": k, "views": v} for k, v in sorted(per_day.items())],
+    }
+
+
 @app.get("/api/health")
 def health(response: Response) -> dict:
     """Liveness plus a staleness signal, for uptime checks."""

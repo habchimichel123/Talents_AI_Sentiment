@@ -9,6 +9,7 @@ import {
   TopicBars,
 } from "./components.jsx";
 import {
+  Attention,
   BarStack,
   EventList,
   RealityCheck,
@@ -88,6 +89,7 @@ export default function App() {
   );
   const surveys = useAsync(() => get("/api/reality-check"), []);
   const events = useAsync(() => get("/api/events", { days: 90 }), []);
+  const attention = useAsync(() => get("/api/attention", { days: 30 }), []);
 
   const order = useMemo(
     () =>
@@ -347,6 +349,21 @@ export default function App() {
             emojis={words.data?.emojis ?? []}
             baselineComplete={baselineComplete}
             periodDays={words.data?.period_days ?? 7}
+          />
+        )}
+      </Card>
+
+      <Card
+        title="Attention: who is looking it up"
+        note="Daily Wikipedia pageviews for AI topics, over the last 30 days. Every other panel measures people who posted; this one measures people who went looking and said nothing."
+      >
+        {attention.loading ? (
+          <p className="note">Loading…</p>
+        ) : (
+          <Attention
+            total={attention.data?.total ?? []}
+            articles={attention.data?.articles ?? []}
+            caveat={attention.data?.caveat}
           />
         )}
       </Card>

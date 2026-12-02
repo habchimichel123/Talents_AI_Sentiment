@@ -42,13 +42,14 @@ try {
     "6 By platform": html.includes("By platform"),
     "7 Rising words": html.includes("Rising words and emojis"),
     "8 Reality check": html.includes("Reality check"),
+    "10 Attention": html.includes("Attention: who is looking it up"),
     "9 About this data": html.includes("About this data"),
     "track selector": html.includes("Superintelligence / AGI"),
-    // The brief asks for nine panels: eight cards plus the "About this data"
-    // footer, which carries an <h2> of its own. Counting them guards against
-    // an edit that drops a panel while leaving its title string present
-    // somewhere else on the page.
-    "nine panels": titles.length === 9,
+    // The brief's nine - eight cards plus the "About this data" footer,
+    // which carries an <h2> of its own - plus the attention panel, which is
+    // an addition to the brief. Counting guards against an edit that drops a
+    // panel while leaving its title string present somewhere else.
+    "ten panels": titles.length === 10,
   };
   let bad = 0;
   for (const [k, v] of Object.entries(checks)) {

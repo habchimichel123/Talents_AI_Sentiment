@@ -29,10 +29,10 @@ from classifier import runner as classifier
 from collectors import (
     base,
     bluesky,
-    gdelt,
     hackernews,
     mastodon,
     reddit,
+    wikipedia,
     youtube,
 )
 from common.config import settings
@@ -46,10 +46,14 @@ COLLECTORS = {
     "youtube": youtube,
     "reddit": reddit,
     "mastodon": mastodon,
-    "gdelt": gdelt,
+    # gdelt is written, tested and verified against the live API, but is NOT
+    # enabled: its keyword-gate yield is unmeasured, and an unmeasured source
+    # under a shared budget takes posts away from the sources that do
+    # produce. `scripts/measure_gdelt.py`, run from a clean IP by the
+    # measure-gdelt workflow, settles it. Add the line back once it has.
 }
 
-STAGES = ("collect", "classify", "aggregate", "purge")
+STAGES = ("collect", "attention", "classify", "aggregate", "purge")
 
 # No source may be squeezed below this, however many sources there are.
 MIN_POSTS_PER_SOURCE = 15
@@ -124,6 +128,17 @@ def stage_collect(hours_back: int) -> dict:
     return results
 
 
+def stage_attention() -> dict:
+    """Wikipedia pageviews.
+
+    Its own stage rather than a collector, because it produces no posts: it
+    is a daily count, costs no classifier spend, and writes to its own table.
+    Putting it in COLLECTORS would have it share the post budget it does not
+    consume.
+    """
+    return wikipedia.collect()
+
+
 def stage_classify() -> dict:
     try:
         return classifier.run()
@@ -173,6 +188,18 @@ def main(argv: list[str] | None = None) -> int:
             elif not any(r.get("ok") for r in attempted.values()):
                 log.error("every configured collector failed")
                 exit_code = 1
+
+        # Before classify, so a failure here still leaves time for the rest;
+        # after collect, because it shares nothing with it.
+        if "attention" in wanted:
+            try:
+                report["stages"]["attention"] = stage_attention()
+            except Exception as exc:  # noqa: BLE001
+                log.error("attention stage failed: %s", exc)
+                log.debug("%s", traceback.format_exc())
+                report["stages"]["attention"] = {"error": str(exc)}
+                # Not fatal: an attention outage must not stop the mood
+                # pipeline, which is the point of the dashboard.
 
         if "classify" in wanted:
             try:

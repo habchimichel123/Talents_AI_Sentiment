@@ -59,7 +59,16 @@ class Settings:
     # Text sent to the classifier is truncated here. Keeps cost predictable and
     # stops one pathological post from blowing a batch's token budget.
     max_text_chars: int = 600
-    user_agent: str = "ai-mood-dashboard/0.1 (public research dashboard)"
+    # Wikimedia 403s clients whose User-Agent carries no contact, with
+    # "Please respect our robot policy" - verified 2026-12-02, where the same
+    # request succeeded only once a contact URL was present. The repo is the
+    # contact: it is already public, and it is the right place for anyone
+    # upset about our traffic to find out what we are doing and complain.
+    # Deliberately NOT an email address.
+    user_agent: str = (
+        "ai-mood-dashboard/0.1 "
+        "(+https://github.com/habchimichel123/Talents_AI_Sentiment)"
+    )
 
 
 LOCAL_DATABASE_URL = "postgresql://aimood:aimood@localhost:5433/aimood"
@@ -155,7 +164,6 @@ SOURCES: tuple[str, ...] = (
     "hackernews",
     "reddit",
     "mastodon",
-    "gdelt",
 )
 
 # Fixed emotion -> hue mapping. The dashboard and, later, the art layer both
@@ -221,9 +229,5 @@ SOURCE_LABELS: dict[str, str] = {
     "mastodon": (
         "Mastodon - fediverse, open-source and privacy-minded skew; collected "
         "from hashtag timelines, so only posts the author chose to tag"
-    ),
-    "gdelt": (
-        "GDELT - news headlines, not people: this is how outlets frame AI, "
-        "which is a different thing from how the public feels about it"
     ),
 }
