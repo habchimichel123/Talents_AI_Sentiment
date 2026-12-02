@@ -77,6 +77,20 @@ export const STANCE_LABELS = {
   observing: "Just watching",
 };
 
+// The one place the mobile breakpoint is written down for JS. It must match
+// the @media rule in styles.css; two different numbers would mean the layout
+// and the chart disagree about when the screen is narrow.
+export const NARROW_QUERY = "(max-width: 560px)";
+
+// Short forms for the narrow layout. Only the ones that need it: a label the
+// axis cannot fit is worse than an abbreviation, because Recharts wraps on
+// word boundaries and a long label eats the width the bars need.
+export const TOPIC_LABELS_SHORT = {
+  safety_si: "Safety / SI",
+  relationships: "Relations",
+  productivity: "Productivity",
+};
+
 export const TOPIC_LABELS = {
   jobs: "Jobs",
   money: "Money",

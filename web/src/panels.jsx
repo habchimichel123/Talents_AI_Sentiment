@@ -176,6 +176,60 @@ export function StanceTable({ points }) {
   );
 }
 
+/* The AI / AGI / SI distinction, for panel 5.
+ *
+ * The track selector offers "Superintelligence / AGI" without saying what
+ * that means, and the two terms are routinely used as if interchangeable.
+ * The last line is the one that keeps the panel honest: the split is made by
+ * keyword, so it records which conversation a post belongs to, not a claim
+ * about what the technology is or when it arrives.
+ */
+export function TrackGlossary() {
+  return (
+    <dl className="glossary">
+      <div>
+        <dt>AI</dt>
+        <dd>
+          The technology that exists today: chatbots, image generators, coding
+          assistants, recommendation feeds. Each system is built for particular
+          tasks, however broad the range has become.
+        </dd>
+      </div>
+      <div>
+        <dt>AGI — artificial general intelligence</dt>
+        <dd>
+          A hypothetical system that matches human ability across essentially
+          any cognitive task, rather than being built for specific ones. It
+          does not exist; whether it is close, far off, or incoherent as a goal
+          is exactly what people argue about.
+        </dd>
+      </div>
+      <div>
+        <dt>SI — superintelligence</dt>
+        <dd>
+          Also hypothetical, and a step beyond AGI: substantially better than
+          the best humans at essentially everything, including improving
+          itself. This is the term most tied to the safety and existential-risk
+          conversation.
+        </dd>
+      </div>
+      <div>
+        <dt>How this dashboard splits them</dt>
+        <dd>
+          By keyword, nothing cleverer. A post counts as{" "}
+          <strong>superintelligence</strong> if it mentions AGI,
+          superintelligence, AI safety, AI alignment, AI doom or existential
+          risk; everything else matching the AI keyword list counts as{" "}
+          <strong>AI generally</strong>. A post mentioning both counts as
+          superintelligence, since that is the narrower signal. So this
+          measures which conversation someone is having — not which technology
+          actually exists.
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
 /* Panels 5 and 6 are the same shape: one segmented bar per unit, each with its
    own sample size. Reusing the headline mark means the comparison people make
    across panels is between like and like.

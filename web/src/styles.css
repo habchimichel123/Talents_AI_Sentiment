@@ -410,6 +410,32 @@ footer.site a {
   margin: 0 0 8px;
 }
 
+/* --- Panel 5: the AI / AGI / SI glossary --- */
+.glossary {
+  margin: 22px 0 2px;
+  padding: 14px 16px 4px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--e-trust);
+  border-radius: var(--radius);
+  background: var(--plane);
+  font-size: 0.84rem;
+}
+
+.glossary > div {
+  margin-bottom: 12px;
+}
+
+.glossary dt {
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 1px;
+}
+
+.glossary dd {
+  margin: 0;
+  color: var(--ink-2);
+}
+
 /* --- Panel 7: rising terms --- */
 .terms {
   display: grid;
@@ -578,5 +604,8 @@ table.surveys a {
   }
   .segbar .seg {
     font-size: 0.7rem;
+  }
+  .glossary {
+    padding: 12px 13px 2px;
   }
 }

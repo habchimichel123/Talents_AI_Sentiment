@@ -3,6 +3,7 @@ import { EMOTION_LABELS, TOPIC_LABELS, get, pct } from "./api.js";
 import {
   DataTable,
   EmotionSmallMultiples,
+  Legend,
   LowSample,
   SegmentedBar,
   TopicBars,
@@ -14,6 +15,7 @@ import {
   RisingTerms,
   StanceArea,
   StanceTable,
+  TrackGlossary,
   snapEventsToBuckets,
 } from "./panels.jsx";
 
@@ -264,12 +266,18 @@ export default function App() {
         {byTopic.loading ? (
           <p className="note">Loading…</p>
         ) : (
-          <TopicBars
-            topics={byTopic.data?.topics ?? []}
-            order={order}
-            labels={TOPIC_LABELS}
-            minSlice={minSlice}
-          />
+          <>
+            <TopicBars
+              topics={byTopic.data?.topics ?? []}
+              order={order}
+              labels={TOPIC_LABELS}
+              minSlice={minSlice}
+            />
+            {/* Seven stacked series identified by colour alone is exactly the
+                case a legend exists for; the hover tooltip is not a
+                substitute on a touch screen. */}
+            <Legend order={order} />
+          </>
         )}
       </Card>
 
@@ -297,13 +305,14 @@ export default function App() {
 
       <Card
         title="AI generally vs superintelligence"
-        note="The same emotion mix for each track, over the last 7 days. Posts are assigned by keyword, so a post mentioning both counts as superintelligence. This panel ignores the selector above, since it is the comparison."
+        note="The same emotion mix for each track, over the last 7 days. This panel ignores the selector above, since the comparison is the point."
       >
         {tracks.loading ? (
           <p className="note">Loading…</p>
         ) : (
           <BarStack units={trackUnits} order={order} minSlice={minSlice} />
         )}
+        <TrackGlossary />
       </Card>
 
       <Card

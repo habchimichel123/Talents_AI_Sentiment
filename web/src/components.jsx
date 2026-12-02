@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -11,13 +11,39 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { EMOTION_LABELS, animate, emotionColor, pct } from "./api.js";
+import {
+  EMOTION_LABELS,
+  NARROW_QUERY,
+  TOPIC_LABELS_SHORT,
+  animate,
+  emotionColor,
+  pct,
+} from "./api.js";
 
 const AXIS = { fontSize: 11, fill: "var(--ink-2)" };
 
 function shortDate(iso) {
   const d = new Date(iso);
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/* Is the viewport narrow? Charts need this as a NUMBER - an axis width is a
+   prop, not something CSS can restyle - so the breakpoint has to be readable
+   from JS as well as from the stylesheet.
+
+   Starts false and corrects in an effect, because there is no window during
+   the server-side render; the first client paint then matches the real size. */
+export function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (!window.matchMedia) return undefined;
+    const mq = window.matchMedia(NARROW_QUERY);
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return narrow;
 }
 
 /* A slice too thin to mean anything is not drawn as if it did. */
@@ -262,22 +288,28 @@ function TopicTooltip({ active, payload, label }) {
 /* Panel 3: emotion mix per topic. Horizontal 100% stacked bars - adjacent
    segments only, 2px gaps, legend plus the table view below. */
 export function TopicBars({ topics, order, labels, minSlice }) {
+  const narrow = useNarrow();
   const usable = topics.filter((t) => !t.low_sample);
   if (!usable.length) {
     return <LowSample count={topics[0]?.post_count ?? 0} min={minSlice} />;
   }
+  // On a 390px screen a 132px label column leaves the bars about a third of
+  // the width, which is the part carrying the data. Shorten the labels that
+  // need it and narrow the column, rather than shrinking the bars further.
   const data = usable.map((t) => ({
-    topic: labels[t.topic] ?? t.topic,
+    topic:
+      (narrow ? TOPIC_LABELS_SHORT[t.topic] : null) ?? labels[t.topic] ?? t.topic,
     post_count: t.post_count,
     ...t.shares,
   }));
+  const axisTick = narrow ? { ...AXIS, fontSize: 10 } : AXIS;
 
   return (
     <ResponsiveContainer width="100%" height={Math.max(220, data.length * 38)}>
       <BarChart
         data={data}
         layout="vertical"
-        margin={{ top: 4, right: 12, bottom: 4, left: 4 }}
+        margin={{ top: 4, right: narrow ? 4 : 12, bottom: 4, left: 0 }}
         barCategoryGap={8}
       >
         <CartesianGrid stroke="var(--grid)" horizontal={false} />
@@ -285,15 +317,17 @@ export function TopicBars({ topics, order, labels, minSlice }) {
           type="number"
           domain={[0, 1]}
           tickFormatter={(v) => `${Math.round(v * 100)}%`}
-          tick={AXIS}
+          tick={axisTick}
           axisLine={{ stroke: "var(--axis)" }}
           tickLine={false}
+          // 0/50/100 on a narrow screen; the default ticks collide.
+          ticks={narrow ? [0, 0.5, 1] : undefined}
         />
         <YAxis
           type="category"
           dataKey="topic"
-          width={132}
-          tick={AXIS}
+          width={narrow ? 78 : 132}
+          tick={axisTick}
           axisLine={false}
           tickLine={false}
         />
