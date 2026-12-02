@@ -39,6 +39,15 @@ PRICES: dict[str, Price] = {
         cache_read=Decimal("0.01"),
         cache_write=Decimal("0.125"),
     ),
+    # Used only by scripts/autolabel_testset.py, never by the hourly pipeline.
+    # Priced here anyway: the cap is enforced from this table, so a model
+    # missing from it cannot be billed against the budget at all.
+    "claude-opus-5-5": Price(
+        input=Decimal("4.00"),
+        output=Decimal("20.00"),
+        cache_read=Decimal("0.20"),
+        cache_write=Decimal("5.00"),
+    ),
     "claude-sonnet-5-5": Price(
         input=Decimal("2.00"),
         output=Decimal("10.00"),
