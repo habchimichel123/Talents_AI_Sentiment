@@ -119,6 +119,13 @@ export default function App() {
     () => snapEventsToBuckets(events.data?.events ?? [], series.data?.points ?? []),
     [events.data, series.data],
   );
+  // Two events on one day are two entries in the list but one line on the
+  // chart. Drawing the line twice stacks identical strokes, which renders
+  // darker than the others and reads as a more important day.
+  const eventBuckets = useMemo(
+    () => [...new Set(eventsInSeries.map((e) => e.bucket))],
+    [eventsInSeries],
+  );
 
   const trackUnits = useMemo(
     () =>
@@ -252,7 +259,7 @@ export default function App() {
               points={series.data?.points ?? []}
               order={order}
               minSlice={minSlice}
-              eventBuckets={eventsInSeries.map((e) => e.bucket)}
+              eventBuckets={eventBuckets}
             />
             <EventList events={eventsInSeries} />
           </>

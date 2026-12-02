@@ -120,6 +120,7 @@ before any of the art work began.
 | `db/migrations/` | Idempotent SQL, applied on every deploy |
 | `scripts/run_pipeline.py` | The single hourly entrypoint |
 | `scripts/seed_surveys.py` | The hand-entered reality-check figures, with rules |
+| `scripts/seed_events.py` | The hand-entered event markers, with rules |
 
 ---
 
@@ -375,7 +376,7 @@ Secrets live in the platform, never in the repo. Set up a nightly export of
 ## Testing
 
 ```bash
-python -m pytest tests/ -q      # 105 tests; DB tests skip if Docker is down
+python -m pytest tests/ -q      # 131 tests; DB tests skip if Docker is down
 python -m ruff check .
 
 # Static export: call every handler and report, writing nothing.
@@ -428,11 +429,18 @@ the hourly workflow runs it before deploying.
    checks of real output look right — sarcasm handled, an SEO spam video
    correctly flagged `is_about_ai: false` — but "looks right" is not a
    measurement. Until labelled, classifier accuracy is an assumption.
-2. **No event markers yet.** The `events` table is empty, so panel 2 draws
-   none. Hand-entered by design, like the survey figures; the rendering is
-   built and tested, including the bucket-snapping boundaries.
+2. **The two hand-entered tables go stale on their own.** `events` and
+   `survey_points` are seeded (`scripts/seed_events.py`,
+   `scripts/seed_surveys.py`) and nothing refreshes them. Each file's
+   docstring carries the rules an entry must satisfy, and the matching test
+   module enforces the checkable ones; re-verify before trusting either.
 
-   `survey_points` is now seeded with eight figures (see
+   Event markers before 2026-11-26 are kept in the file but cannot render,
+   because collection began then and an earlier event must not be clamped
+   onto the first day of data. They become live only if history is ever
+   backfilled.
+
+   `survey_points` is seeded with eight figures (see
    `scripts/seed_surveys.py`). The Ipsos AI Monitor's headline
    excited-vs-nervous split is deliberately **absent**: Ipsos states it only
    as "near parity" in text and puts the numbers in a chart image, and an

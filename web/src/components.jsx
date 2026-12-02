@@ -190,7 +190,9 @@ export function EmotionSmallMultiples({
             <ResponsiveContainer width="100%" height={92}>
               <AreaChart
                 data={series}
-                margin={{ top: 2, right: 4, bottom: 0, left: 0 }}
+                // top: 8 so the 60% tick label is not clipped by the
+                // chart's top edge - at top: 2 it rendered as "50%".
+                margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
               >
                 <defs>
                   <linearGradient
@@ -230,7 +232,9 @@ export function EmotionSmallMultiples({
                     emotion share, so panels stay comparable. */}
                 <YAxis
                   domain={[0, 0.6]}
-                  width={30}
+                  // 30 clipped the leading digit: "60%" rendered as "0%"
+                  // with the 6 cut off by the container's left edge.
+                  width={38}
                   tickFormatter={(v) => `${Math.round(v * 100)}%`}
                   tick={AXIS}
                   axisLine={false}
