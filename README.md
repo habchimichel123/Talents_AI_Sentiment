@@ -109,6 +109,8 @@ before any of the art work began.
 | `collectors/` | One module per source, all yielding the same shape |
 | `collectors/wikipedia.py` | The exception: pageviews, not posts, own table |
 | `web/src/live.js` | Freshness, polling and the per-viewer "what changed" |
+| `web/src/insights.js` | Turns figures into statements; pure, so it is tested |
+| `web/src/Artwork.jsx` | The painting: the art layer the brief designed for |
 | `classifier/rubric.py` | The prompt, the JSON schema, `RUBRIC_VERSION` |
 | `classifier/cost.py` | Pricing table, spend ledger, the hard cap |
 | `classifier/evaluate.py` | Scores the rubric against the hand-labelled test set |
@@ -378,7 +380,7 @@ Secrets live in the platform, never in the repo. Set up a nightly export of
 ## Testing
 
 ```bash
-python -m pytest tests/ -q      # 184 tests; DB tests skip if Docker is down
+python -m pytest tests/ -q      # 196 tests; DB tests skip if Docker is down
 python -m ruff check .
 
 # Static export: call every handler and report, writing nothing.
@@ -407,6 +409,15 @@ what is inside them. A field renamed in the API passes the first and fails the
 second. Recharts is swapped for `recharts-stub.jsx`, which emits each chart
 component as a div carrying its `dataKey` / `stackId`, so the check can assert
 what the chart was built from rather than only that it did not throw.
+
+`npm run check-panels` also covers two claims the page makes in words. The
+hero says "every stroke takes its colour from one post's emotion, so the
+colours on screen are the mix itself"; that is a factual claim about
+`pickWeighted`, checked by drawing 40,000 strokes from a real mix and
+comparing the distribution (currently within 0.4 percentage points). And
+every tooltip insight is built from the real payloads and scanned for holes,
+because a sentence reading "undefined points above NaN" is worse than the
+bare number it replaced.
 
 `npm run check-live` is the only check that exercises the live-refresh
 behaviour, and it needs a real browser because that behaviour is entirely

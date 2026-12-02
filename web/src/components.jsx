@@ -19,8 +19,22 @@ import {
   emotionColor,
   pct,
 } from "./api.js";
+import { seriesPointInsight, topicInsight } from "./insights.js";
 
 const AXIS = { fontSize: 11, fill: "var(--ink-2)" };
+
+/* The part of a tooltip that says what the number MEANS. Rendered last and
+   set apart, so the figure is still the first thing read. */
+export function Insight({ lines }) {
+  if (!lines?.length) return null;
+  return (
+    <div className="t-insight">
+      {lines.map((line, i) => (
+        <div key={i}>{line}</div>
+      ))}
+    </div>
+  );
+}
 
 function shortDate(iso) {
   const d = new Date(iso);
@@ -133,7 +147,7 @@ export function DataTable({ order, rows, firstCol = "Emotion" }) {
   );
 }
 
-function SparkTooltip({ active, payload, label, emotion }) {
+function SparkTooltip({ active, payload, label, emotion, series }) {
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
@@ -153,6 +167,7 @@ function SparkTooltip({ active, payload, label, emotion }) {
         <span className="lab">Sample</span>
         <span className="val">{point.post_count} posts</span>
       </div>
+      <Insight lines={seriesPointInsight({ emotion, point, series: series ?? [] })} />
     </div>
   );
 }
@@ -241,7 +256,7 @@ export function EmotionSmallMultiples({
                   tickLine={false}
                 />
                 <Tooltip
-                  content={<SparkTooltip emotion={emotion} />}
+                  content={<SparkTooltip emotion={emotion} series={series} />}
                   cursor={{ stroke: "var(--axis)", strokeWidth: 1 }}
                 />
                 <Area
@@ -263,7 +278,7 @@ export function EmotionSmallMultiples({
   );
 }
 
-function TopicTooltip({ active, payload, label }) {
+function TopicTooltip({ active, payload, label, topics, order, labels }) {
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload;
   return (
@@ -285,6 +300,14 @@ function TopicTooltip({ active, payload, label }) {
         <span className="lab">Sample</span>
         <span className="val">{row?.post_count} posts</span>
       </div>
+      <Insight
+        lines={topicInsight({
+          topic: row?.key,
+          topics: topics ?? [],
+          order: order ?? [],
+          labels,
+        })}
+      />
     </div>
   );
 }
@@ -303,6 +326,9 @@ export function TopicBars({ topics, order, labels, minSlice }) {
   const data = usable.map((t) => ({
     topic:
       (narrow ? TOPIC_LABELS_SHORT[t.topic] : null) ?? labels[t.topic] ?? t.topic,
+    // The raw key, so the tooltip can look this row up among its peers; the
+    // displayed label is abbreviated on narrow screens and is not an id.
+    key: t.topic,
     post_count: t.post_count,
     ...t.shares,
   }));
@@ -313,7 +339,10 @@ export function TopicBars({ topics, order, labels, minSlice }) {
       <BarChart
         data={data}
         layout="vertical"
-        margin={{ top: 4, right: narrow ? 4 : 12, bottom: 4, left: 0 }}
+        // left stays 4 on desktop: at 0 the longest label ("Safety /
+        // superintelligence") stopped wrapping and was clipped to
+        // "afety / superintelligence" instead.
+        margin={{ top: 4, right: narrow ? 4 : 12, bottom: 4, left: narrow ? 0 : 4 }}
         barCategoryGap={8}
       >
         <CartesianGrid stroke="var(--grid)" horizontal={false} />
@@ -335,7 +364,10 @@ export function TopicBars({ topics, order, labels, minSlice }) {
           axisLine={false}
           tickLine={false}
         />
-        <Tooltip content={<TopicTooltip />} cursor={{ fill: "var(--grid)" }} />
+        <Tooltip
+          content={<TopicTooltip topics={usable} order={order} labels={labels} />}
+          cursor={{ fill: "var(--grid)" }}
+        />
         {order.map((emotion, i) => (
           <Bar
             key={emotion}

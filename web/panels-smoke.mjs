@@ -77,6 +77,7 @@ try {
   const entry = await vite.ssrLoadModule("/ssr-entry.jsx");
   const { panels: P, components: C, render: r } = entry;
 
+  const I = await vite.ssrLoadModule("/src/insights.js");
   const meta = load("meta/index.json");
   const order = meta.emotion_stack_order;
   const minSlice = meta.min_slice_posts;
@@ -141,7 +142,15 @@ try {
     subtitle: s.label,
   }));
   const sourcesHtml = r(P.BarStack, { units: sourceUnits, order, minSlice });
-  check("BarStack (sources)", sourcesHtml, "bluesky", "hackernews", "Not shown");
+  check(
+    "BarStack (sources)",
+    sourcesHtml,
+    "bluesky",
+    "hackernews",
+    "Not shown",
+    // Each platform must say how it differs, not just show seven colours.
+    "unit-insight",
+  );
   if (sourcesHtml.includes("NaN")) {
     bad++;
     console.log("  MISS  BarStack (sources) rendered NaN");
@@ -200,6 +209,136 @@ try {
     "attention, not opinion",
     attention.articles[0]?.label ?? "Which pages",
   );
+
+  // --- Insights ------------------------------------------------------------
+  // Every tooltip now makes a claim, so these check the claims are built from
+  // the data rather than printed with holes in them. A sentence reading
+  // "undefined points above NaN" is worse than the bare number it replaced.
+  const BAD = /undefined|NaN|null|\[object/;
+  const sentences = [];
+  const topicsAll = load("mood/by-topic/hours-168_source-all_track-all.json").topics;
+  const seriesAll = load(
+    "mood/series/bucket-day_days-30_source-all_topic-all_track-all.json",
+  ).points;
+
+  for (const emotion of order) {
+    sentences.push(
+      ...I.emotionNowInsight({
+        emotion,
+        share: seriesAll.at(-1)?.shares?.[emotion] ?? 0,
+        count: seriesAll.at(-1)?.counts?.[emotion] ?? 0,
+        history: seriesAll,
+      }),
+    );
+    const line = seriesAll.map((p) => ({
+      share: p.shares?.[emotion] ?? 0,
+      post_count: p.post_count,
+    }));
+    sentences.push(
+      ...I.seriesPointInsight({ emotion, point: line.at(-1), series: line }),
+    );
+  }
+  for (const t of topicsAll) {
+    sentences.push(
+      ...I.topicInsight({ topic: t.topic, topics: topicsAll, order, labels: {} }),
+    );
+  }
+  for (const p of stance.points) {
+    sentences.push(...I.stancePointInsight({ point: p, order: P.STANCE_ORDER }));
+  }
+  for (const w of words.keywords.slice(0, 5)) {
+    sentences.push(...I.termInsight({ term: w, baselineComplete: true }));
+    sentences.push(...I.termInsight({ term: w, baselineComplete: false }));
+  }
+  const att = load("attention/days-30.json");
+  for (const pt of att.total) {
+    sentences.push(...I.attentionInsight({ point: pt, series: att.total }));
+  }
+
+  const broken = sentences.filter((x) => typeof x !== "string" || BAD.test(x));
+  if (broken.length) {
+    bad++;
+    console.log(`  MISS  ${broken.length} insight(s) with holes: ${JSON.stringify(broken.slice(0, 3))}`);
+  } else if (sentences.length < 20) {
+    bad++;
+    console.log(`  MISS  only ${sentences.length} insight(s) produced — check the builders`);
+  } else {
+    console.log(`  ok    insights (${sentences.length} sentences, none with holes)`);
+  }
+
+  // Degenerate inputs must produce nothing rather than nonsense.
+  const empty = [
+    ...I.emotionNowInsight({ emotion: "fear", share: 0, count: 0, history: [] }),
+    ...I.seriesPointInsight({ emotion: "fear", point: {}, series: [] }),
+    ...I.topicInsight({ topic: "nope", topics: [], order, labels: {} }),
+    ...I.stancePointInsight({ point: null, order: P.STANCE_ORDER }),
+  ];
+  if (empty.some((x) => BAD.test(x))) {
+    bad++;
+    console.log(`  MISS  empty input produced nonsense: ${JSON.stringify(empty)}`);
+  } else {
+    console.log("  ok    insights degrade quietly on empty input");
+  }
+
+  // --- The painting -------------------------------------------------------
+  // The hero claims "every stroke takes its colour from one post's emotion,
+  // so the colours on screen are the mix itself". That is a factual claim
+  // about pickWeighted, and if it drifts the page is lying in large type.
+  const A = await vite.ssrLoadModule("/src/Artwork.jsx");
+  const nowMix = load("mood/series/bucket-day_days-30_source-all_topic-all_track-all.json")
+    .points.filter((p) => !p.low_sample)
+    .at(-1)?.shares;
+  if (!nowMix) {
+    bad++;
+    console.log("  MISS  no usable mix to test the painting against");
+  } else {
+    // Deterministic draws, so this cannot flake.
+    let seed = 42;
+    const rng = () => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    };
+    const draws = 40000;
+    const tally = {};
+    for (let i = 0; i < draws; i++) {
+      const e = A.pickWeighted(nowMix, order, rng);
+      tally[e] = (tally[e] ?? 0) + 1;
+    }
+    const worst = order.reduce((w, e) => {
+      const want = nowMix[e] ?? 0;
+      const got = (tally[e] ?? 0) / draws;
+      return Math.max(w, Math.abs(want - got));
+    }, 0);
+    if (worst > 0.01) {
+      bad++;
+      console.log(`  MISS  stroke colours do not match the mix (off by ${(worst * 100).toFixed(1)} points)`);
+    } else {
+      console.log(`  ok    stroke colours match the emotion mix (max ${(worst * 100).toFixed(2)} points off over ${draws} draws)`);
+    }
+  }
+
+  // An empty or all-zero mix must paint nothing rather than pick a colour at
+  // random - that is what makes the blank canvas honest.
+  if (A.pickWeighted({}, order) !== null || A.pickWeighted({ fear: 0 }, order) !== null) {
+    bad++;
+    console.log("  MISS  pickWeighted invents a colour from an empty mix");
+  } else {
+    console.log("  ok    an empty mix paints nothing");
+  }
+
+  // Paint rate and alpha must stay inside their bounds for any input,
+  // including the broken ones - a NaN rate freezes the loop.
+  const rates = [undefined, null, 0, -5, 1, 700, 1e9, NaN].map(A.paintRate);
+  const alphas = [undefined, null, 0, 3, 5, 99, NaN].map(A.intensityToAlpha);
+  if (rates.some((r) => !Number.isFinite(r) || r < A.MIN_RATE || r > A.MAX_RATE)) {
+    bad++;
+    console.log(`  MISS  paintRate out of bounds: ${JSON.stringify(rates)}`);
+  } else if (alphas.some((a) => !Number.isFinite(a) || a <= 0 || a > 0.5)) {
+    bad++;
+    console.log(`  MISS  intensityToAlpha out of bounds: ${JSON.stringify(alphas)}`);
+  } else {
+    console.log("  ok    paint rate and opacity stay bounded on bad input");
+  }
 
   // --- Event markers on panel 2 -------------------------------------------
   const series = load(

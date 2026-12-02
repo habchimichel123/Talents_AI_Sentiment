@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { EMOTION_LABELS, TOPIC_LABELS, get, pct } from "./api.js";
+import { Artwork } from "./Artwork.jsx";
 import { CountUp, LiveBar, SinceLastVisit, useLiveManifest } from "./LiveBar.jsx";
+import { emotionNowInsight } from "./insights.js";
 import { changesSince, readLastSeen, writeLastSeen } from "./live.js";
 import {
   DataTable,
@@ -198,6 +200,51 @@ export default function App() {
     if (snapshot) writeLastSeen(snapshot);
   }, [snapshot]);
 
+  /* What the painting and the hero headline are allowed to say.
+   *
+   * `now` covers the last 24 hours and is legitimately empty when the
+   * aggregator has not caught up, or at the start of collection. Painting
+   * from an all-zero mix produces a blank canvas, and naming a "dominant"
+   * emotion from it names whichever one happens to sort first - a claim with
+   * nothing behind it. So fall back to the most recent day that actually has
+   * a sample, and say which window is on screen rather than implying it is
+   * the last hour. */
+  const heroMood = useMemo(() => {
+    const live = now.data;
+    if (live && !live.low_sample && live.post_count > 0) {
+      return {
+        shares: live.shares,
+        postCount: live.post_count,
+        intensity: live.avg_intensity,
+        window: "the last 24 hours",
+        stale: false,
+      };
+    }
+    const recent = [...(series.data?.points ?? [])]
+      .reverse()
+      .find((p) => !p.low_sample && p.post_count > 0);
+    if (recent) {
+      return {
+        shares: recent.shares,
+        postCount: recent.post_count,
+        intensity: null,
+        window: new Date(recent.t).toLocaleDateString(undefined, {
+          month: "long",
+          day: "numeric",
+        }),
+        stale: true,
+      };
+    }
+    return null;
+  }, [now.data, series.data]);
+
+  const heroDominant = useMemo(() => {
+    if (!heroMood?.shares) return null;
+    const entries = Object.entries(heroMood.shares).filter(([, v]) => v > 0);
+    if (!entries.length) return null;
+    return entries.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  }, [heroMood]);
+
   const dominant = useMemo(() => {
     if (!now.data?.shares) return null;
     const entries = Object.entries(now.data.shares);
@@ -218,10 +265,21 @@ export default function App() {
   }
 
   return (
-    <div className="wrap">
+    <>
+      <Artwork
+        shares={heroMood?.shares}
+        order={order}
+        postCount={heroMood?.postCount}
+        intensity={heroMood?.intensity}
+        emojis={words.data?.emojis}
+        dominant={heroDominant}
+        window={heroMood?.window}
+        stale={heroMood?.stale}
+        loading={now.loading && !now.data}
+      />
+      <div className="wrap" id="dashboard">
       <header className="site">
         <div>
-          <h1>AI Mood</h1>
           <p className="sub">
             How public online conversation feels about AI and superintelligence.
             Updated hourly.
@@ -283,6 +341,16 @@ export default function App() {
               counts={now.data.counts}
               order={order}
             />
+            {dominant ? (
+              <p className="panel-insight">
+                {emotionNowInsight({
+                  emotion: dominant[0],
+                  share: dominant[1],
+                  count: now.data.counts?.[dominant[0]],
+                  history: series.data?.points ?? [],
+                }).join(" ")}
+              </p>
+            ) : null}
             <button
               className="toggle"
               style={{ marginTop: 14 }}
@@ -499,6 +567,7 @@ export default function App() {
             : ""}
         </p>
       </footer>
-    </div>
+      </div>
+    </>
   );
 }

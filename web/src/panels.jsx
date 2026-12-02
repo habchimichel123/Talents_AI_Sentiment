@@ -16,7 +16,13 @@ import {
   YAxis,
 } from "recharts";
 import { STANCE_LABELS, animate, magnitudeColor, pct, stanceColor } from "./api.js";
-import { LowSample, SegmentedBar } from "./components.jsx";
+import { Insight, LowSample, SegmentedBar } from "./components.jsx";
+import {
+  attentionInsight,
+  stancePointInsight,
+  termInsight,
+  unitInsight,
+} from "./insights.js";
 
 const AXIS = { fontSize: 11, fill: "var(--ink-2)" };
 
@@ -62,6 +68,7 @@ function StanceTooltip({ active, payload, label }) {
         <span className="lab">Sample</span>
         <span className="val">{row?.post_count} posts</span>
       </div>
+      <Insight lines={stancePointInsight({ point: row, order: STANCE_ORDER })} />
     </div>
   );
 }
@@ -81,7 +88,9 @@ export function StanceArea({ points, minSlice }) {
   // from six posts is not a measurement, and interpolating across it would
   // invent a trend. connectNulls stays off so the gap stays visible.
   const data = (points ?? []).map((p) => {
-    const row = { t: p.t, post_count: p.post_count };
+    // `shares` travels with the row so the tooltip can reason about the day
+    // without looking it up by date.
+    const row = { t: p.t, post_count: p.post_count, shares: p.shares };
     for (const stance of STANCE_ORDER) {
       row[stance] = p.low_sample ? null : (p.shares?.[stance] ?? 0);
     }
@@ -255,11 +264,20 @@ export function BarStack({ units, order, minSlice }) {
                 }`}
           </p>
           {unit.low_sample ? null : (
-            <SegmentedBar
-              shares={unit.shares}
-              counts={unit.counts}
-              order={order}
-            />
+            <>
+              <SegmentedBar
+                shares={unit.shares}
+                counts={unit.counts}
+                order={order}
+              />
+              {/* Always visible rather than on hover: these bars are the
+                  comparison, and the thing worth knowing is how this one
+                  DIFFERS from its peers, which no amount of staring at
+                  seven stacked colours will tell you. */}
+              <p className="unit-insight">
+                {unitInsight({ unit, units, order }).join(" ")}
+              </p>
+            </>
           )}
         </div>
       ))}
@@ -300,7 +318,10 @@ export function RisingTerms({ terms, emojis, baselineComplete, periodDays }) {
                     <span className="badge">new</span>
                   ) : null}
                 </span>
-                <span className="n">
+                <span
+                  className="n"
+                  title={termInsight({ term: t, baselineComplete }).join(" ")}
+                >
                   {t.now.toLocaleString()}
                   {baselineComplete && !t.is_new
                     ? ` (${t.delta >= 0 ? "+" : ""}${t.delta})`
@@ -353,8 +374,9 @@ export function RisingTerms({ terms, emojis, baselineComplete, periodDays }) {
  * every other page combined. The total is the trend; the ranked bars carry
  * the composition, as magnitude in a single hue.
  */
-function AttentionTooltip({ active, payload, label }) {
+function AttentionTooltip({ active, payload, label, series }) {
   if (!active || !payload?.length) return null;
+  const point = payload[0].payload;
   return (
     <div className="tooltip">
       <div className="t-title">{shortDate(label)}</div>
@@ -364,6 +386,7 @@ function AttentionTooltip({ active, payload, label }) {
           {Number(payload[0].value).toLocaleString()}
         </span>
       </div>
+      <Insight lines={attentionInsight({ point, series: series ?? [] })} />
     </div>
   );
 }
@@ -416,7 +439,7 @@ export function Attention({ total, articles, caveat }) {
               }
             />
             <Tooltip
-              content={<AttentionTooltip />}
+              content={<AttentionTooltip series={series} />}
               cursor={{ stroke: "var(--axis)", strokeWidth: 1 }}
             />
             <Area

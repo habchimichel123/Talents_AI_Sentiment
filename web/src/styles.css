@@ -92,6 +92,115 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* --- The painting --- */
+.hero-art {
+  position: relative;
+  /* svh, not vh: on a phone, vh is the viewport WITHOUT the browser chrome,
+     so a 100vh hero is taller than the screen and the content below starts
+     off-screen even before the page is scrolled. */
+  height: 100svh;
+  min-height: 420px;
+  width: 100%;
+  overflow: hidden;
+  background: var(--plane);
+}
+
+.hero-art canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 28px max(16px, calc((100% - var(--maxw)) / 2)) 34px;
+  /* The paint is unpredictable, so the text brings its own contrast instead
+     of relying on whatever happens to be underneath it. */
+  background: linear-gradient(
+    to top,
+    var(--plane) 0%,
+    color-mix(in srgb, var(--plane) 88%, transparent) 55%,
+    transparent 100%
+  );
+}
+
+.hero-overlay h1 {
+  font-size: clamp(2.2rem, 7vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin: 0 0 10px;
+}
+
+.hero-lede {
+  font-size: clamp(1rem, 2.4vw, 1.35rem);
+  margin: 0 0 10px;
+  max-width: 48ch;
+}
+
+.hero-note {
+  color: var(--ink-2);
+  font-size: 0.84rem;
+  margin: 0 0 14px;
+  max-width: 62ch;
+}
+
+.hero-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+  margin-bottom: 16px;
+}
+
+.hero-legend .key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-scroll {
+  display: inline-block;
+  font-size: 0.85rem;
+  color: var(--ink);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: var(--surface);
+}
+
+.hero-scroll:hover {
+  border-color: var(--axis);
+}
+
+/* --- Insights --- */
+/* Set apart from the figure above it: the number is still read first, and
+   this says what it means. */
+.t-insight {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  max-width: 34ch;
+  line-height: 1.45;
+}
+
+.panel-insight,
+.unit-insight {
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  margin: 12px 0 0;
+}
+
+.unit-insight {
+  margin: 8px 0 0;
+}
+
 .wrap {
   max-width: var(--maxw);
   margin: 0 auto;
