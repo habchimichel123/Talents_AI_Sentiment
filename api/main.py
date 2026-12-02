@@ -26,6 +26,7 @@ from common.config import (
     EMOTION_COLORS_DARK,
     EMOTION_STACK_ORDER,
     EMOTIONS,
+    EXPECTED_UPDATE_HOURS,
     SOURCE_LABELS,
     SOURCES,
     STANCES,
@@ -166,6 +167,10 @@ def meta() -> dict:
 
     return {
         "scope_statement": SCOPE_STATEMENT,
+        # The UI words its freshness claim from this rather than hardcoding
+        # one, so the page cannot promise an update rate the pipeline does
+        # not deliver.
+        "expected_update_hours": EXPECTED_UPDATE_HOURS,
         "rubric_version": RUBRIC_VERSION,
         "latest_hour": latest_hour["h"].isoformat() if latest_hour["h"] else None,
         "history_from": (
@@ -637,8 +642,11 @@ def health(response: Response) -> dict:
         "ok": True,
         "latest_hour": latest.isoformat() if latest else None,
         "data_age_hours": round(age_hours, 2) if age_hours is not None else None,
-        # The pipeline runs hourly; past ~3h something is wrong.
-        "stale": age_hours is None or age_hours > 3,
+        # Two and a half times the expected interval: long enough that a
+        # single dropped run is not an alert, short enough that a genuinely
+        # dead pipeline is. Hardcoding 3 hours here while the data refreshed
+        # daily meant this flag was simply always true.
+        "stale": age_hours is None or age_hours > EXPECTED_UPDATE_HOURS * 2.5,
     }
 
 

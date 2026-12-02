@@ -282,7 +282,10 @@ export default function App() {
         <div>
           <p className="sub">
             How public online conversation feels about AI and superintelligence.
-            Updated hourly.
+            {/* No fixed claim: the collector runs on a best-effort schedule
+                that GitHub drops under load, so "updated hourly" was simply
+                untrue. The strip below reports the real age instead. */}
+            {" "}Updated in batches, usually about once a day.
           </p>
         </div>
         <div className="row" style={{ margin: 0 }}>
@@ -305,6 +308,7 @@ export default function App() {
         generatedAt={live.generatedAt}
         justUpdated={live.justUpdated}
         latestHour={meta.data?.latest_hour}
+        expectedHours={meta.data?.expected_update_hours}
       />
 
       <SinceLastVisit change={change} onDismiss={() => setDismissed(true)} />
@@ -528,7 +532,7 @@ export default function App() {
 
         <p>
           <strong>How it works.</strong> Public posts matching a fixed keyword
-          list are collected hourly from the sources below, then each post is
+          list are collected in batches from the sources below, then each post is
           labelled by a language model against a fixed, versioned rubric
           (currently <code>{meta.data?.rubric_version}</code>) on three axes:
           emotion, topic, and whether the author uses, avoids, or is forced to

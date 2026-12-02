@@ -218,6 +218,21 @@ EMOTION_COLORS_DARK: dict[str, str] = {
 
 # How each platform's audience is skewed. Shown next to every per-source chart,
 # because pretending these are comparable populations would be dishonest.
+# How often the data actually refreshes, in hours.
+#
+# The pipeline's cron asks for hourly, and GitHub Actions does not deliver
+# it: scheduled workflows on free runners are best-effort and get dropped
+# under load. Measured 2026-12-02 - two scheduled runs fired in 46 hours,
+# neither at the requested minute. So the honest figure is about once a day.
+#
+# Everything that makes a claim about freshness reads this: the line under
+# the title, the "is it late?" thresholds in the live strip, and the health
+# endpoint's staleness flag. They disagreed before - the page said "Updated
+# hourly" while the health check called anything over 3 hours stale and the
+# data was a day old - and nothing noticed, because each number was written
+# separately. One constant now, so being wrong about it is one edit to fix.
+EXPECTED_UPDATE_HOURS: int = 24
+
 SOURCE_LABELS: dict[str, str] = {
     "bluesky": "Bluesky - tech-forward, early-adopter, left-leaning skew",
     "youtube": "YouTube comments - broad audience, skews toward reactions to video framing",

@@ -1,10 +1,10 @@
 /* The "live" layer: knowing when new data has landed, without a reload.
  *
- * The data is hourly and served as static files from a CDN. Nothing here
- * makes it more frequent - it makes the page honest about WHEN, which is the
- * part a static dashboard usually gets wrong: it shows numbers with no
- * indication of whether they are five minutes or five days old, and the only
- * way to find out is to reload and see if anything moved.
+ * The data refreshes in batches and is served as static files from a CDN.
+ * Nothing here makes it more frequent - it makes the page honest about WHEN,
+ * which is the part a static dashboard usually gets wrong: it shows numbers
+ * with no indication of whether they are five minutes or five days old, and
+ * the only way to find out is to reload and see if anything moved.
  *
  * The manifest is the signal. The exporter writes `generated_at` into
  * api/manifest.json on every run, so one small request answers "is what I am
@@ -13,11 +13,11 @@
 
 const MANIFEST = "api/manifest.json";
 
-// The pipeline runs hourly. Polling every two minutes finds a new export
-// within a couple of minutes of it landing, at ~30 requests an hour against a
-// file of a few hundred bytes. Polling every 10s would be 360x the traffic to
-// learn the same thing up to 110 seconds sooner.
-export const POLL_MS = 120_000;
+// Updates land roughly daily (see EXPECTED_UPDATE_HOURS in common/config.py
+// for why), so a two-minute poll was 700 requests a day to catch one event.
+// Five minutes still finds a new export while someone is still looking at
+// the page, including the manual runs, at a fifth of the traffic.
+export const POLL_MS = 300_000;
 
 /* Fetch the manifest, defeating the CDN cache.
  *
@@ -33,8 +33,8 @@ export async function fetchManifest(signal) {
   return resp.json();
 }
 
-/* "4 minutes ago". Deliberately coarse: the data is hourly, so second-level
-   precision would imply a freshness the pipeline does not have. */
+/* "4 minutes ago". Deliberately coarse: second-level precision would imply a
+   freshness the pipeline does not have. */
 export function relativeTime(iso, now = Date.now()) {
   if (!iso) return null;
   const then = Date.parse(iso);
@@ -51,19 +51,26 @@ export function relativeTime(iso, now = Date.now()) {
 
 /* How the freshness dot should read.
  *
- * The thresholds come from the schedule, not from taste: the pipeline runs
- * hourly, so anything under ~75 minutes is simply normal and must not be
- * dressed up as an alert. Past two hours a run has been missed, which is
- * worth saying out loud rather than showing numbers as though nothing is
- * wrong - a dashboard that looks live while serving yesterday is worse than
- * one that admits it is behind.
+ * The thresholds come from the actual cadence, not from taste, and they are
+ * derived from one number rather than written down separately - which is how
+ * they went wrong before. They were tuned for an hourly pipeline that turns
+ * out to run about daily, so the strip would have said "not updating" almost
+ * permanently while the data was perfectly normal. A freshness indicator that
+ * is always red is the same as not having one.
+ *
+ * `expectedHours` comes from the API (meta.expected_update_hours), so the
+ * page cannot disagree with the pipeline about how often it refreshes.
  */
-export function freshness(iso, now = Date.now()) {
+export const DEFAULT_EXPECTED_HOURS = 24;
+
+export function freshness(iso, now = Date.now(), expectedHours = DEFAULT_EXPECTED_HOURS) {
   const then = iso ? Date.parse(iso) : NaN;
   if (Number.isNaN(then)) return { level: "unknown", label: "age unknown" };
-  const mins = (now - then) / 60000;
-  if (mins < 75) return { level: "fresh", label: "up to date" };
-  if (mins < 150) return { level: "late", label: "a run looks late" };
+  const expected = expectedHours > 0 ? expectedHours : DEFAULT_EXPECTED_HOURS;
+  const hours = (now - then) / 3600000;
+  // A quarter over is still within normal jitter for a best-effort schedule.
+  if (hours < expected * 1.25) return { level: "fresh", label: "up to date" };
+  if (hours < expected * 2.5) return { level: "late", label: "an update looks late" };
   return { level: "stale", label: "not updating" };
 }
 

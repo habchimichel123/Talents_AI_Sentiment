@@ -1,8 +1,8 @@
 /* The live-status strip, and the pieces that make the page feel current.
  *
- * None of this invents freshness. The pipeline is hourly and stays hourly;
- * what changes is that the page now says where it is in that cycle instead
- * of presenting an hour-old number exactly as it would a five-day-old one.
+ * None of this invents freshness. The pipeline refreshes when it refreshes;
+ * what changes is that the page says where it is in that cycle instead of
+ * presenting a day-old number exactly as it would a five-day-old one.
  */
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -108,9 +108,9 @@ function useTick(ms = 30000) {
   }, [ms]);
 }
 
-export function LiveBar({ generatedAt, justUpdated, latestHour }) {
+export function LiveBar({ generatedAt, justUpdated, latestHour, expectedHours }) {
   useTick();
-  const state = freshness(generatedAt);
+  const state = freshness(generatedAt, Date.now(), expectedHours);
   const ago = relativeTime(generatedAt);
 
   return (
