@@ -1,0 +1,65 @@
+# Load the deployed site in a real browser and check it.
+#
+# Not part of the deploy: this runs AFTER a deploy, against the live URL, so
+# it catches the things a build check cannot - the CDN serving stale or
+# missing files, the JSON not resolving at its real paths, the painting not
+# painting.
+#
+# It lives in CI because *.pages.dev is unreachable from some networks,
+# including the one this project is developed on, where the TCP connect hangs
+# while every other host resolves and responds normally. A runner is a
+# different network.
+#
+# Costs nothing: no secrets, no database, no API calls. Public-repo Actions
+# minutes are free.
+name: Check the deployed site
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Site to check"
+        required: false
+        default: "https://ai-mood-c0d.pages.dev/"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # Playwright is deliberately not a project dependency - it is a ~300MB
+      # install used by two local-only scripts. Installed here, for this job
+      # only, with just the one browser it needs.
+      # The script imports `playwright`, so the package has to be present as
+      # well as the browser binary. --no-save keeps it out of package.json:
+      # it is a ~300MB dependency used by three check scripts and nothing
+      # that ships. No version pin, because pinning one I have not verified
+      # exists is worse than tracking latest for a manual check.
+      - name: Install a browser
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Check the site
+        run: node site-check.mjs "${{ github.event.inputs.url || 'https://ai-mood-c0d.pages.dev/' }}"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployed-site
+          path: |
+            web/site-hero.png
+            web/site-full.png
+          if-no-files-found: warn
