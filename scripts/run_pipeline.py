@@ -26,7 +26,15 @@ import traceback
 from aggregator import build as aggregator
 from classifier import cost
 from classifier import runner as classifier
-from collectors import base, bluesky, hackernews, reddit, youtube
+from collectors import (
+    base,
+    bluesky,
+    gdelt,
+    hackernews,
+    mastodon,
+    reddit,
+    youtube,
+)
 from common.config import settings
 from common.db import close_pool
 
@@ -37,16 +45,57 @@ COLLECTORS = {
     "hackernews": hackernews,
     "youtube": youtube,
     "reddit": reddit,
+    "mastodon": mastodon,
+    "gdelt": gdelt,
 }
 
 STAGES = ("collect", "classify", "aggregate", "purge")
 
+# No source may be squeezed below this, however many sources there are.
+MIN_POSTS_PER_SOURCE = 15
+
+
+def _per_source_limit(active: int) -> int:
+    """How many posts each source may collect this run.
+
+    The budget is GLOBAL and the sources divide it, because every collected
+    post is eventually classified and classification is the only part of this
+    that costs money. A per-source cap would mean each new source multiplies
+    the bill - three sources at 100/hour already exceeded the monthly cap, and
+    the governor's response is to stop classifying partway through the month,
+    which freezes the dashboard rather than slowing it.
+
+    The per-source ceiling still applies, so one source cannot take the whole
+    budget when the others are down or disabled.
+    """
+    st = settings()
+    if active <= 0:
+        return 0
+    share = st.max_posts_per_hour // active
+    # A floor, so a low-volume source is not rounded out of existence as
+    # sources are added; small sources cost little and dropping one silently
+    # would be worse than slightly overrunning the budget.
+    share = max(share, MIN_POSTS_PER_SOURCE)
+    return min(share, st.max_posts_per_source_per_hour)
+
 
 def stage_collect(hours_back: int) -> dict:
     """Run every collector. One failure does not stop the rest."""
-    st = settings()
     since = dt.datetime.now(dt.UTC) - dt.timedelta(hours=hours_back)
     results: dict[str, dict] = {}
+
+    configured = [
+        (name, module)
+        for name, module in COLLECTORS.items()
+        if not (hasattr(module, "configured") and not module.configured())
+    ]
+    limit = _per_source_limit(len(configured))
+    log.info(
+        "collecting from %d source(s), up to %d posts each (global budget %d/hour)",
+        len(configured),
+        limit,
+        settings().max_posts_per_hour,
+    )
 
     for name, module in COLLECTORS.items():
         # A collector may declare itself unconfigured (no credentials). Skip it
@@ -60,7 +109,7 @@ def stage_collect(hours_back: int) -> dict:
 
         started = dt.datetime.now(dt.UTC)
         try:
-            posts = module.collect(since, st.max_posts_per_source_per_hour)
+            posts = module.collect(since, limit)
             seen, new = base.save(posts)
             base.record_run(name, started_at=started, seen=seen, new=new, ok=True)
             results[name] = {"ok": True, "seen": seen, "new": new}

@@ -33,6 +33,7 @@ class Settings:
     classifier_model: str
     monthly_usd_cap: Decimal
     max_posts_per_source_per_hour: int
+    max_posts_per_hour: int
     classify_batch_size: int
     bluesky_mode: str
     bluesky_identifier: str
@@ -94,6 +95,17 @@ def settings() -> Settings:
         classifier_model=_env("CLASSIFIER_MODEL", "claude-haiku-5-5"),
         monthly_usd_cap=_dec("CLASSIFIER_MONTHLY_USD_CAP", "10.00"),
         max_posts_per_source_per_hour=_int("MAX_POSTS_PER_SOURCE_PER_HOUR", 100),
+        # The cost ceiling, shared across sources. Every collected post is
+        # eventually classified, and classification is the only thing here
+        # that costs money (~$0.000056/post measured). A PER-SOURCE cap means
+        # adding a source multiplies spend: at 100/source/hour, three sources
+        # already run ~$12/month against a $10 cap, and seven would be ~$28.
+        # The governor would then stop classifying partway through the month
+        # and the dashboard would quietly freeze.
+        #
+        # So the budget is global and sources divide it. 200/hour is about
+        # $8/month, which leaves headroom under the cap.
+        max_posts_per_hour=_int("MAX_POSTS_PER_HOUR", 200),
         classify_batch_size=_int("CLASSIFY_BATCH_SIZE", 25),
         bluesky_mode=_env("BLUESKY_MODE", "jetstream"),
         bluesky_identifier=_env("BLUESKY_IDENTIFIER"),
@@ -137,7 +149,14 @@ STANCES: tuple[str, ...] = ("using", "avoiding", "forced", "observing")
 
 TRACKS: tuple[str, ...] = ("ai", "si")
 
-SOURCES: tuple[str, ...] = ("bluesky", "youtube", "hackernews", "reddit")
+SOURCES: tuple[str, ...] = (
+    "bluesky",
+    "youtube",
+    "hackernews",
+    "reddit",
+    "mastodon",
+    "gdelt",
+)
 
 # Fixed emotion -> hue mapping. The dashboard and, later, the art layer both
 # read this, so a colour never means two different things.
@@ -198,5 +217,13 @@ SOURCE_LABELS: dict[str, str] = {
     "reddit": (
         "Reddit - broad but subreddit-shaped; submissions only, not comment "
         "threads, so this is what people post rather than how they argue"
+    ),
+    "mastodon": (
+        "Mastodon - fediverse, open-source and privacy-minded skew; collected "
+        "from hashtag timelines, so only posts the author chose to tag"
+    ),
+    "gdelt": (
+        "GDELT - news headlines, not people: this is how outlets frame AI, "
+        "which is a different thing from how the public feels about it"
     ),
 }
