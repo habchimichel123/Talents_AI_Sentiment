@@ -96,6 +96,17 @@ jobs:
       - name: Migrate
         run: python -m common.db
 
+      # The reality-check figures and the event markers are hand-curated in
+      # these two files, which makes the FILES the source of truth and the
+      # table a cache of them. Applying them here is what gets an edit onto
+      # the deployed site; without it they would only ever exist in whichever
+      # database the author happened to run them against. Both replace their
+      # table rather than appending, so running this hourly is idempotent.
+      - name: Apply hand-curated data
+        run: |
+          python -m scripts.seed_surveys
+          python -m scripts.seed_events
+
       # continue-on-error, then an explicit failure check at the very end: a
       # collector outage must not stop us republishing the aggregates we
       # already have, but the run must still show red so it is not ignored.
