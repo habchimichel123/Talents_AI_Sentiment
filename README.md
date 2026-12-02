@@ -119,6 +119,7 @@ before any of the art work began.
 | `.github/workflows/pipeline.yml` | The hourly job: pipeline → export → deploy |
 | `db/migrations/` | Idempotent SQL, applied on every deploy |
 | `scripts/run_pipeline.py` | The single hourly entrypoint |
+| `scripts/seed_surveys.py` | The hand-entered reality-check figures, with rules |
 
 ---
 
@@ -374,7 +375,7 @@ Secrets live in the platform, never in the repo. Set up a nightly export of
 ## Testing
 
 ```bash
-python -m pytest tests/ -q      # 69 tests; DB tests skip if Docker is down
+python -m pytest tests/ -q      # 105 tests; DB tests skip if Docker is down
 python -m ruff check .
 
 # Static export: call every handler and report, writing nothing.
@@ -427,11 +428,18 @@ the hourly workflow runs it before deploying.
    checks of real output look right — sarcasm handled, an SEO spam video
    correctly flagged `is_about_ai: false` — but "looks right" is not a
    measurement. Until labelled, classifier accuracy is an assumption.
-2. **Two panels have no data to show.** The `events` and `survey_points`
-   tables are empty, so panel 8 (reality check) renders its empty state and
-   panel 2 draws no event markers. Both are hand-entered by design — the
-   brief calls for published survey figures with links, which cannot be
-   generated. The rendering for both is built and tested.
+2. **No event markers yet.** The `events` table is empty, so panel 2 draws
+   none. Hand-entered by design, like the survey figures; the rendering is
+   built and tested, including the bucket-snapping boundaries.
+
+   `survey_points` is now seeded with eight figures (see
+   `scripts/seed_surveys.py`). The Ipsos AI Monitor's headline
+   excited-vs-nervous split is deliberately **absent**: Ipsos states it only
+   as "near parity" in text and puts the numbers in a chart image, and an
+   approximation has no place on the panel whose job is to check this
+   dashboard's numbers. Re-verify every figure before trusting it — the
+   rules the entries must satisfy are in that file's docstring, and
+   `tests/test_surveys.py` enforces the checkable ones.
 3. **The rising-terms comparison has no baseline yet.** Panel 7 needs twice
    its period in history before "rising" means anything; until then it says so
    on the panel and shows counts only.

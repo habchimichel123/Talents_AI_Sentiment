@@ -554,6 +554,62 @@ table.surveys td.v {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  font-size: 1.05rem;
+  width: 1%;
+  padding-right: 14px;
+}
+
+table.surveys td.who {
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+table.surveys td.src {
+  white-space: nowrap;
+}
+
+table.surveys .when {
+  display: block;
+  color: var(--ink-2);
+  font-size: 0.76rem;
+}
+
+/* At phone width the four columns cannot coexist; each figure becomes its
+   own block instead of a row squeezed to illegibility. */
+@media (max-width: 560px) {
+  table.surveys thead {
+    display: none;
+  }
+  table.surveys tr {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  table.surveys td {
+    border: none;
+    padding: 0;
+  }
+  table.surveys td.v {
+    grid-row: span 2;
+    width: auto;
+    align-self: center;
+    font-size: 1.3rem;
+  }
+  table.surveys td.who {
+    white-space: normal;
+    font-size: 0.78rem;
+  }
+  table.surveys td.src {
+    grid-column: 2;
+    white-space: normal;
+    font-size: 0.78rem;
+  }
+  table.surveys .when {
+    display: inline;
+    margin-left: 6px;
+  }
 }
 
 table.surveys a {

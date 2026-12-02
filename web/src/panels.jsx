@@ -350,6 +350,7 @@ export function RealityCheck({ points }) {
       <Empty>
         No survey figures have been entered yet. They are added by hand from
         published reports, with a link to each, so that they can be checked.
+        See <code>scripts/seed_surveys.py</code>.
       </Empty>
     );
   }
@@ -357,32 +358,61 @@ export function RealityCheck({ points }) {
     <table className="surveys">
       <thead>
         <tr>
-          <th>Published</th>
-          <th>Source</th>
-          <th>Question</th>
           <th>Figure</th>
+          <th>Who was asked</th>
+          <th>Question</th>
+          <th>Source</th>
         </tr>
       </thead>
       <tbody>
-        {points.map((p, i) => (
-          <tr key={`${p.publisher}-${p.question}-${i}`}>
-            <td>{new Date(p.published_at).toLocaleDateString()}</td>
-            <td>
-              {p.url ? (
-                <a href={p.url} target="_blank" rel="noreferrer noopener">
-                  {p.publisher}
-                </a>
-              ) : (
-                p.publisher
-              )}
-            </td>
-            <td>{p.question}</td>
-            <td className="v">{p.value}</td>
-          </tr>
-        ))}
+        {points.map((p, i) => {
+          // Seeded as "<population>: <question>". Splitting it out gives the
+          // population a column of its own, because "US adults" and
+          // "32-country average" are the difference between two figures
+          // meaning the same thing and meaning very different things.
+          const [population, question] = splitPopulation(p.question);
+          return (
+            <tr key={`${p.publisher}-${p.question}-${i}`}>
+              <td className="v">{formatPercent(p.value)}</td>
+              <td className="who">{population}</td>
+              <td>{question}</td>
+              <td className="src">
+                {p.url ? (
+                  <a href={p.url} target="_blank" rel="noreferrer noopener">
+                    {p.publisher}
+                  </a>
+                ) : (
+                  p.publisher
+                )}
+                <span className="when">{formatMonth(p.published_at)}</span>
+              </td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
+}
+
+/* "US adults: say X" -> ["US adults", "say X"]. A row seeded without the
+   prefix keeps its whole text as the question rather than losing any of it;
+   scripts/seed_surveys.py refuses to add one, but an older row might. */
+export function splitPopulation(text) {
+  const at = (text ?? "").indexOf(":");
+  if (at < 0) return ["", text ?? ""];
+  return [text.slice(0, at).trim(), text.slice(at + 1).trim()];
+}
+
+function formatPercent(value) {
+  if (value == null || Number.isNaN(Number(value))) return "—";
+  // Stored as 0-100, and pollsters publish whole points.
+  return `${Math.round(Number(value))}%`;
+}
+
+function formatMonth(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
 }
 
 /* Event markers for panel 2.
