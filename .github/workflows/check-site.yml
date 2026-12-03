@@ -62,4 +62,5 @@ jobs:
           path: |
             web/site-hero.png
             web/site-full.png
+            web/site-arabic.png
           if-no-files-found: warn
