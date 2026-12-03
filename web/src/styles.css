@@ -1,3 +1,17 @@
+/* Direction.
+ *
+ * Arabic is right-to-left, so the rules below use LOGICAL properties
+ * (inline-start, text-align: start) rather than left/right. A stylesheet
+ * written in physical directions does not mirror: the accent bars stay on
+ * the left of every card, numeric columns align the wrong way, and list
+ * bullets sit inside the text. Converted wholesale rather than patched per
+ * rule, because the ones that get missed are the ones nobody looks at.
+ *
+ * The charts themselves stay left-to-right. Recharts has no RTL mode, and
+ * flipping a time axis so it runs right-to-left is a bigger claim than this
+ * change should make - Arabic data visualisation commonly keeps Western
+ * digits and a left-to-right time axis.
+ */
 /* Design tokens. Light is the default; dark is a selected set of steps from
    the same ramps, not an automatic inversion. */
 :root {
@@ -306,7 +320,7 @@ h1 {
   justify-content: space-between;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--e-neutral);
+  border-inline-start: 3px solid var(--e-neutral);
   border-radius: var(--radius);
   padding: 11px 14px;
   margin-top: 14px;
@@ -327,7 +341,7 @@ h1 {
 .scope {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--e-trust);
+  border-inline-start: 3px solid var(--e-trust);
   border-radius: var(--radius);
   padding: 14px 16px;
   margin: 20px 0 28px;
@@ -497,14 +511,14 @@ table.dataview {
 
 table.dataview th,
 table.dataview td {
-  text-align: right;
+  text-align: end;
   padding: 5px 8px;
   border-bottom: 1px solid var(--border);
 }
 
 table.dataview th:first-child,
 table.dataview td:first-child {
-  text-align: left;
+  text-align: start;
 }
 
 table.dataview th {
@@ -560,7 +574,7 @@ footer.site h2 {
 }
 
 footer.site ul {
-  padding-left: 18px;
+  padding-inline-start: 18px;
   margin: 8px 0;
 }
 
@@ -618,7 +632,7 @@ footer.site a {
   margin: 22px 0 2px;
   padding: 14px 16px 4px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--e-trust);
+  border-inline-start: 3px solid var(--e-trust);
   border-radius: var(--radius);
   background: var(--plane);
   font-size: 0.84rem;
@@ -741,7 +755,7 @@ table.surveys {
 
 table.surveys th,
 table.surveys td {
-  text-align: left;
+  text-align: start;
   padding: 7px 10px 7px 0;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
@@ -759,7 +773,7 @@ table.surveys td.v {
   white-space: nowrap;
   font-size: 1.05rem;
   width: 1%;
-  padding-right: 14px;
+  padding-inline-end: 14px;
 }
 
 table.surveys td.who {
@@ -811,7 +825,7 @@ table.surveys .when {
   }
   table.surveys .when {
     display: inline;
-    margin-left: 6px;
+    margin-inline-start: 6px;
   }
 }
 
@@ -845,8 +859,8 @@ table.surveys a {
   display: inline-block;
   width: 0;
   height: 9px;
-  border-left: 2px dashed var(--axis);
-  margin-right: 7px;
+  border-inline-start: 2px dashed var(--axis);
+  margin-inline-end: 7px;
   vertical-align: -1px;
 }
 

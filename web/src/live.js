@@ -35,18 +35,26 @@ export async function fetchManifest(signal) {
 
 /* "4 minutes ago". Deliberately coarse: second-level precision would imply a
    freshness the pipeline does not have. */
-export function relativeTime(iso, now = Date.now()) {
+export function relativeTime(iso, now = Date.now(), t = null) {
   if (!iso) return null;
   const then = Date.parse(iso);
   if (Number.isNaN(then)) return null;
+  // `t` is optional so this stays callable from tests and from code outside
+  // the React tree; without it the English wording is the fallback.
+  const say = t ?? ((key, n) =>
+    ({
+      justNow: "just now",
+      minutesAgo: `${n} minute${n === 1 ? "" : "s"} ago`,
+      hoursAgo: `${n} hour${n === 1 ? "" : "s"} ago`,
+      daysAgo: `${n} day${n === 1 ? "" : "s"} ago`,
+    })[key]);
   const secs = Math.max(0, Math.round((now - then) / 1000));
-  if (secs < 90) return "just now";
+  if (secs < 90) return say("justNow");
   const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
+  if (mins < 60) return say("minutesAgo", mins);
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+  if (hours < 24) return say("hoursAgo", hours);
+  return say("daysAgo", Math.round(hours / 24));
 }
 
 /* How the freshness dot should read.

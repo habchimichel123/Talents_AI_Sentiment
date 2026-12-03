@@ -20,6 +20,7 @@ import {
   pct,
 } from "./api.js";
 import { seriesPointInsight, topicInsight } from "./insights.js";
+import { useLang } from "./lang.jsx";
 
 const AXIS = { fontSize: 11, fill: "var(--ink-2)" };
 
@@ -61,12 +62,11 @@ export function useNarrow() {
 }
 
 /* A slice too thin to mean anything is not drawn as if it did. */
-export function LowSample({ count, min, what = "posts" }) {
+export function LowSample({ count, min, what }) {
+  const { t } = useLang();
   return (
     <div className="lowsample">
-      Not enough data yet to show this honestly — {count} {what} in this slice,
-      and the dashboard hides anything under {min}. It will fill in as
-      collection continues.
+      {t("lowSample", count, min, what ?? t("posts"))}
     </div>
   );
 }
@@ -77,6 +77,7 @@ export function LowSample({ count, min, what = "posts" }) {
    bar only ever puts ADJACENT colours side by side, which is the case the
    palette was validated for. */
 export function SegmentedBar({ shares, counts, order, minLabelShare = 0.07 }) {
+  const { label } = useLang();
   return (
     <>
       <div
@@ -99,7 +100,7 @@ export function SegmentedBar({ shares, counts, order, minLabelShare = 0.07 }) {
                 flexBasis: 0,
                 background: emotionColor(emotion),
               }}
-              title={`${EMOTION_LABELS[emotion]}: ${pct(share)} (${
+              title={`${label("emotion", emotion)}: ${pct(share)} (${
                 counts[emotion] ?? 0
               } posts)`}
             >
@@ -115,7 +116,7 @@ export function SegmentedBar({ shares, counts, order, minLabelShare = 0.07 }) {
               className="swatch"
               style={{ background: emotionColor(emotion) }}
             />
-            {EMOTION_LABELS[emotion]} {pct(shares[emotion])}
+            {label("emotion", emotion)} {pct(shares[emotion])}
           </span>
         ))}
       </div>
@@ -125,19 +126,20 @@ export function SegmentedBar({ shares, counts, order, minLabelShare = 0.07 }) {
 
 /* The table view the contrast warning obliges us to provide. */
 export function DataTable({ order, rows, firstCol = "Emotion" }) {
+  const { label, t } = useLang();
   return (
     <table className="dataview">
       <thead>
         <tr>
           <th>{firstCol}</th>
-          <th>Posts</th>
-          <th>Share</th>
+          <th>{t("posts")}</th>
+          <th>%</th>
         </tr>
       </thead>
       <tbody>
         {order.map((key) => (
           <tr key={key}>
-            <td>{EMOTION_LABELS[key] ?? key}</td>
+            <td>{label("emotion", key)}</td>
             <td>{rows.counts[key] ?? 0}</td>
             <td>{pct(rows.shares[key])}</td>
           </tr>
@@ -147,25 +149,28 @@ export function DataTable({ order, rows, firstCol = "Emotion" }) {
   );
 }
 
-function SparkTooltip({ active, payload, label, emotion, series }) {
+function SparkTooltip({ active, payload, label: axisLabel, emotion, series }) {
+  const { label, t } = useLang();
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
     <div className="tooltip">
-      <div className="t-title">{shortDate(label)}</div>
+      <div className="t-title">{shortDate(axisLabel)}</div>
       <div className="t-row">
         <span className="lab">
           <span
             className="swatch"
             style={{ background: emotionColor(emotion) }}
           />
-          {EMOTION_LABELS[emotion]}
+          {label("emotion", emotion)}
         </span>
         <span className="val">{pct(point.share)}</span>
       </div>
       <div className="t-row">
-        <span className="lab">Sample</span>
-        <span className="val">{point.post_count} posts</span>
+        <span className="lab">{t("sample")}</span>
+        <span className="val">
+          {point.post_count} {t("posts")}
+        </span>
       </div>
       <Insight lines={seriesPointInsight({ emotion, point, series: series ?? [] })} />
     </div>
@@ -182,8 +187,9 @@ export function EmotionSmallMultiples({
   minSlice,
   eventBuckets = [],
 }) {
+  const { label, t } = useLang();
   if (!points?.length) {
-    return <LowSample count={0} min={minSlice} what="hours" />;
+    return <LowSample count={0} min={minSlice} />;
   }
   return (
     <div className="smallmults">
@@ -199,9 +205,9 @@ export function EmotionSmallMultiples({
           <div className="mult" key={emotion}>
             <h3>
               <span className="swatch" style={{ background: color }} />
-              {EMOTION_LABELS[emotion]}
+              {label("emotion", emotion)}
             </h3>
-            <p className="pct">now {pct(last?.share)}</p>
+            <p className="pct">{pct(last?.share)}</p>
             <ResponsiveContainer width="100%" height={92}>
               <AreaChart
                 data={series}
@@ -278,12 +284,13 @@ export function EmotionSmallMultiples({
   );
 }
 
-function TopicTooltip({ active, payload, label, topics, order, labels }) {
+function TopicTooltip({ active, payload, label: axisLabel, topics, order, labels }) {
+  const { label, t } = useLang();
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload;
   return (
     <div className="tooltip">
-      <div className="t-title">{label}</div>
+      <div className="t-title">{axisLabel}</div>
       {payload
         .filter((p) => p.value > 0)
         .sort((a, b) => b.value - a.value)
@@ -291,14 +298,16 @@ function TopicTooltip({ active, payload, label, topics, order, labels }) {
           <div className="t-row" key={p.dataKey}>
             <span className="lab">
               <span className="swatch" style={{ background: p.fill }} />
-              {EMOTION_LABELS[p.dataKey]}
+              {label("emotion", p.dataKey)}
             </span>
             <span className="val">{pct(p.value)}</span>
           </div>
         ))}
       <div className="t-row" style={{ marginTop: 5 }}>
-        <span className="lab">Sample</span>
-        <span className="val">{row?.post_count} posts</span>
+        <span className="lab">{t("sample")}</span>
+        <span className="val">
+          {row?.post_count} {t("posts")}
+        </span>
       </div>
       <Insight
         lines={topicInsight({
@@ -315,6 +324,7 @@ function TopicTooltip({ active, payload, label, topics, order, labels }) {
 /* Panel 3: emotion mix per topic. Horizontal 100% stacked bars - adjacent
    segments only, 2px gaps, legend plus the table view below. */
 export function TopicBars({ topics, order, labels, minSlice }) {
+  const { label: tl } = useLang();
   const narrow = useNarrow();
   const usable = topics.filter((t) => !t.low_sample);
   if (!usable.length) {
@@ -325,7 +335,7 @@ export function TopicBars({ topics, order, labels, minSlice }) {
   // need it and narrow the column, rather than shrinking the bars further.
   const data = usable.map((t) => ({
     topic:
-      (narrow ? TOPIC_LABELS_SHORT[t.topic] : null) ?? labels[t.topic] ?? t.topic,
+      (narrow ? tl("topicShort", t.topic) : null) ?? labels[t.topic] ?? t.topic,
     // The raw key, so the tooltip can look this row up among its peers; the
     // displayed label is abbreviated on narrow screens and is not an id.
     key: t.topic,
@@ -393,6 +403,7 @@ export function TopicBars({ topics, order, labels, minSlice }) {
 }
 
 export function Legend({ order }) {
+  const { label } = useLang();
   return (
     <div className="seglegend">
       {order.map((emotion) => (
@@ -401,7 +412,7 @@ export function Legend({ order }) {
             className="swatch"
             style={{ background: emotionColor(emotion) }}
           />
-          {EMOTION_LABELS[emotion]}
+          {label("emotion", emotion)}
         </span>
       ))}
     </div>

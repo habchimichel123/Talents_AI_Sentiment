@@ -24,7 +24,8 @@
  * aria-hidden; nothing is conveyed here and nowhere else.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { EMOTION_LABELS, animate, emotionColor, pct } from "./api.js";
+import { animate, emotionColor, pct } from "./api.js";
+import { useLang } from "./lang.jsx";
 
 /* Deterministic value noise. A real flow field needs smooth 2D noise and
    pulling in a library for one function is not worth 40KB; this is the
@@ -112,6 +113,7 @@ export function Artwork({
   stale,
   loading,
 }) {
+  const { t, label } = useLang();
   const canvasRef = useRef(null);
   const state = useRef({ t: 0, strokes: 0, veil: 0, seeded: false });
   const [painting, setPainting] = useState(false);
@@ -323,39 +325,29 @@ export function Artwork({
           panels below do not also say in words and numbers. */}
       <canvas ref={canvasRef} aria-hidden="true" />
       <div className="hero-overlay">
-        <h1>AI Mood</h1>
+        <h1>{t("title")}</h1>
         <p className="hero-lede">
           {dominant ? (
             <>
-              {stale ? "Most recently" : "Right now"} the conversation reads mostly{" "}
-              <strong>{(EMOTION_LABELS[dominant] ?? dominant).toLowerCase()}</strong>.
+              {stale ? t("hero.mostRecently") : t("hero.rightNow")}{" "}
+              {t("hero.readsMostly")}{" "}
+              <strong>{label("emotion", dominant)}</strong>.
             </>
           ) : loading ? (
-            <>Reading the last day of posts&hellip;</>
+            t("hero.reading")
           ) : (
-            <>
-              Not enough posts yet to say how the conversation reads. The canvas
-              stays blank until there are.
-            </>
+            t("hero.notEnough")
           )}
         </p>
         <p className="hero-note">
           {dominant ? (
             <>
-              {painting ? "Painted live" : "Painted"} from{" "}
-              {windowLabel ?? "recent posts"}: every stroke takes its colour from
-              one post&rsquo;s emotion, so the colours on screen are the mix
-              itself, and paint falls faster when more people are posting.
-              {stale
-                ? " The last 24 hours are still being processed, so this is the most recent day with a full sample."
-                : ""}
+              {painting ? t("hero.paintedLive") : t("hero.painted")}{" "}
+              {t("hero.note", windowLabel ?? t("hero.last24"))}
+              {stale ? t("hero.staleNote") : ""}
             </>
           ) : (
-            <>
-              Each stroke takes its colour from one post&rsquo;s emotion, so the
-              canvas is the mix rather than a picture of it. It paints once
-              there are posts to paint from.
-            </>
+            t("hero.blankNote")
           )}
         </p>
         {legend.length ? (
@@ -366,13 +358,13 @@ export function Artwork({
                   className="swatch"
                   style={{ background: emotionColor(emotion) }}
                 />
-                {EMOTION_LABELS[emotion]} {pct(share)}
+                {label("emotion", emotion)} {pct(share)}
               </span>
             ))}
           </div>
         ) : null}
         <a className="hero-scroll" href="#dashboard">
-          See the numbers ↓
+          {t("seeNumbers")}
         </a>
       </div>
     </section>

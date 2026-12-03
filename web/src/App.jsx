@@ -3,6 +3,7 @@ import { EMOTION_LABELS, TOPIC_LABELS, get, pct } from "./api.js";
 import { Artwork } from "./Artwork.jsx";
 import { CountUp, LiveBar, SinceLastVisit, useLiveManifest } from "./LiveBar.jsx";
 import { emotionNowInsight } from "./insights.js";
+import { LangToggle, useLang } from "./lang.jsx";
 import { changesSince, readLastSeen, writeLastSeen } from "./live.js";
 import {
   DataTable,
@@ -24,11 +25,7 @@ import {
   snapEventsToBuckets,
 } from "./panels.jsx";
 
-const TRACK_LABELS = {
-  all: "All AI talk",
-  ai: "AI generally",
-  si: "Superintelligence / AGI",
-};
+const TRACK_KEYS = ["all", "ai", "si"];
 
 function useAsync(fn, deps) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
@@ -64,6 +61,8 @@ function Card({ title, note, children }) {
 }
 
 export default function App() {
+  const { t, label, lang } = useLang();
+  const trackName = (k) => t(`track.${k}`);
   const [track, setTrack] = useState("all");
   // `version` changes only when the exporter has written a new snapshot, so
   // adding it to the dependency lists below refetches on a real update and
@@ -107,6 +106,13 @@ export default function App() {
   const events = useAsync(() => get("/api/events", { days: 90 }), [v]);
   const attention = useAsync(() => get("/api/attention", { days: 30 }), [v]);
 
+  // The scope statement is served in both languages; the brief requires
+  // it to be visible, so it must not silently fall back to English.
+  const scope =
+    lang === "ar"
+      ? (meta.data?.scope_statement_ar ?? meta.data?.scope_statement)
+      : meta.data?.scope_statement;
+
   const order = useMemo(
     () =>
       meta.data?.emotion_stack_order ?? [
@@ -149,7 +155,7 @@ export default function App() {
     () =>
       (tracks.data?.tracks ?? []).map((t) => ({
         key: t.track,
-        title: TRACK_LABELS[t.track] ?? t.track,
+        title: trackName(t.track),
         post_count: t.post_count,
         low_sample: t.low_sample,
         shares: t.shares,
@@ -280,24 +286,22 @@ export default function App() {
       <div className="wrap" id="dashboard">
       <header className="site">
         <div>
-          <p className="sub">
-            How public online conversation feels about AI and superintelligence.
-            {/* No fixed claim: the collector runs on a best-effort schedule
-                that GitHub drops under load, so "updated hourly" was simply
-                untrue. The strip below reports the real age instead. */}
-            {" "}Updated in batches, usually about once a day.
-          </p>
+          {/* No fixed refresh claim: the collector runs on a best-effort
+              schedule that GitHub drops under load, so "updated hourly" was
+              untrue. The live strip reports the real age instead. */}
+          <p className="sub">{t("sub")}</p>
         </div>
         <div className="row" style={{ margin: 0 }}>
-          <label htmlFor="track">Showing</label>
+          <LangToggle />
+          <label htmlFor="track">{t("showing")}</label>
           <select
             id="track"
             value={track}
             onChange={(e) => setTrack(e.target.value)}
           >
-            {Object.entries(TRACK_LABELS).map(([k, v]) => (
+            {TRACK_KEYS.map((k) => (
               <option key={k} value={k}>
-                {v}
+                {t(`track.${k}`)}
               </option>
             ))}
           </select>
@@ -314,13 +318,11 @@ export default function App() {
       <SinceLastVisit change={change} onDismiss={() => setDismissed(true)} />
 
       {/* Required by the brief: this must appear on the site, not be buried. */}
-      <p className="scope">{meta.data?.scope_statement}</p>
+      <p className="scope">{scope}</p>
 
       <Card
-        title="Mood right now"
-        note={`Emotion mix of posts from the last 24 hours. Sample: ${
-          now.data?.post_count ?? 0
-        } posts.`}
+        title={t("panel.now")}
+        note={t("panel.now.note", now.data?.post_count ?? 0)}
       >
         {now.loading ? (
           <p className="note">Loading…</p>
@@ -361,7 +363,7 @@ export default function App() {
               onClick={() => setShowTable((v) => !v)}
               aria-expanded={showTable}
             >
-              {showTable ? "Hide numbers" : "Show numbers"}
+              {showTable ? t("hideNumbers") : t("showNumbers")}
             </button>
             {showTable ? (
               <DataTable order={order} rows={now.data} />
@@ -371,8 +373,8 @@ export default function App() {
       </Card>
 
       <Card
-        title="Mood over time"
-        note="Each emotion's share of daily posts, over the last 30 days. All panels use the same 0–60% scale, so they can be compared with each other."
+        title={t("panel.series")}
+        note={t("panel.series.note")}
       >
         {series.loading ? (
           <p className="note">Loading…</p>
@@ -390,8 +392,8 @@ export default function App() {
       </Card>
 
       <Card
-        title="Mood by topic"
-        note={`What people are talking about, and how they feel about each. Last 7 days. Topics with fewer than ${minSlice} posts are omitted.`}
+        title={t("panel.topics")}
+        note={t("panel.topics.note", minSlice)}
       >
         {byTopic.loading ? (
           <p className="note">Loading…</p>
@@ -400,7 +402,9 @@ export default function App() {
             <TopicBars
               topics={byTopic.data?.topics ?? []}
               order={order}
-              labels={TOPIC_LABELS}
+              labels={Object.fromEntries(
+              Object.keys(TOPIC_LABELS).map((k) => [k, label("topic", k)]),
+            )}
               minSlice={minSlice}
             />
             {/* Seven stacked series identified by colour alone is exactly the
@@ -412,8 +416,8 @@ export default function App() {
       </Card>
 
       <Card
-        title="Using it, or avoiding it"
-        note="What people say about their own relationship with AI, by day. Days with too few posts are left as gaps rather than drawn."
+        title={t("panel.stance")}
+        note={t("panel.stance.note")}
       >
         {stance.loading ? (
           <p className="note">Loading…</p>
@@ -426,7 +430,7 @@ export default function App() {
               onClick={() => setShowStance((v) => !v)}
               aria-expanded={showStance}
             >
-              {showStance ? "Hide numbers" : "Show numbers"}
+              {showStance ? t("hideNumbers") : t("showNumbers")}
             </button>
             {showStance ? <StanceTable points={stance.data?.points ?? []} /> : null}
           </>
@@ -434,8 +438,8 @@ export default function App() {
       </Card>
 
       <Card
-        title="AI generally vs superintelligence"
-        note="The same emotion mix for each track, over the last 7 days. This panel ignores the selector above, since the comparison is the point."
+        title={t("panel.tracks")}
+        note={t("panel.tracks.note")}
       >
         {tracks.loading ? (
           <p className="note">Loading…</p>
@@ -446,8 +450,8 @@ export default function App() {
       </Card>
 
       <Card
-        title="By platform"
-        note="The same emotions per source, over the last 7 days. These are different audiences, not a sample of one population, so the differences between them are partly differences between the platforms themselves."
+        title={t("panel.sources")}
+        note={t("panel.sources.note")}
       >
         {sources.loading ? (
           <p className="note">Loading…</p>
@@ -457,10 +461,8 @@ export default function App() {
       </Card>
 
       <Card
-        title="Rising words and emojis"
-        note={`Most prominent terms over the last ${
-          words.data?.period_days ?? 7
-        } days, against the ${words.data?.period_days ?? 7} days before. Drawn from each hour's top terms, so this ranks what stood out, not every word used.`}
+        title={t("panel.words")}
+        note={t("panel.words.note", words.data?.period_days ?? 7)}
       >
         {words.loading ? (
           <p className="note">Loading…</p>
@@ -475,8 +477,8 @@ export default function App() {
       </Card>
 
       <Card
-        title="Attention: who is looking it up"
-        note="Daily Wikipedia pageviews for AI topics, over the last 30 days. Every other panel measures people who posted; this one measures people who went looking and said nothing."
+        title={t("panel.attention")}
+        note={t("panel.attention.note")}
       >
         {attention.loading ? (
           <p className="note">Loading…</p>
@@ -489,7 +491,7 @@ export default function App() {
         )}
       </Card>
 
-      <Card title="Reality check" note={surveys.data?.note}>
+      <Card title={t("panel.reality")} note={surveys.data?.note}>
         {surveys.loading ? (
           <p className="note">Loading…</p>
         ) : (
@@ -498,27 +500,27 @@ export default function App() {
       </Card>
 
       <footer className="site">
-        <h2>About this data</h2>
-        <p>{meta.data?.scope_statement}</p>
+        <h2>{t("panel.about")}</h2>
+        <p>{scope}</p>
 
         <div className="statgrid">
           <div className="stat">
             <div className="v">
               <CountUp value={meta.data?.posts_total ?? 0} />
             </div>
-            <div className="k">posts collected</div>
+            <div className="k">{t("footer.collected")}</div>
           </div>
           <div className="stat">
             <div className="v">
               <CountUp value={meta.data?.posts_24h ?? 0} />
             </div>
-            <div className="k">in the last 24h</div>
+            <div className="k">{t("footer.last24")}</div>
           </div>
           <div className="stat">
             <div className="v">
               <CountUp value={meta.data?.posts_labelled ?? 0} />
             </div>
-            <div className="k">classified</div>
+            <div className="k">{t("footer.classified")}</div>
           </div>
           <div className="stat">
             <div className="v">
@@ -526,7 +528,7 @@ export default function App() {
                 ? `${Math.round(meta.data.false_match_rate * 100)}%`
                 : "—"}
             </div>
-            <div className="k">keyword false matches, discarded</div>
+            <div className="k">{t("footer.falseMatch")}</div>
           </div>
         </div>
 

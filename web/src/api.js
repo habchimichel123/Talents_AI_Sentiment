@@ -79,6 +79,9 @@ export async function get(path, params = {}) {
   }
 }
 
+// Kept as the English fallback and for code that runs outside React (the
+// SSR checks, panels-smoke). Inside components use `label()` from useLang(),
+// which is language-aware; these are what it falls back to.
 export const EMOTION_LABELS = {
   fear: "Fear",
   excitement: "Excitement",

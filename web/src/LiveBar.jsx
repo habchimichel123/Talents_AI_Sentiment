@@ -5,13 +5,8 @@
  * presenting a day-old number exactly as it would a five-day-old one.
  */
 import React, { useEffect, useRef, useState } from "react";
-import {
-  EMOTION_LABELS,
-  animate,
-  emotionColor,
-  pct,
-  setDataVersion,
-} from "./api.js";
+import { animate, emotionColor, pct, setDataVersion } from "./api.js";
+import { useLang } from "./lang.jsx";
 import {
   POLL_MS,
   fetchManifest,
@@ -109,9 +104,10 @@ function useTick(ms = 30000) {
 }
 
 export function LiveBar({ generatedAt, justUpdated, latestHour, expectedHours }) {
+  const { t, lang } = useLang();
   useTick();
   const state = freshness(generatedAt, Date.now(), expectedHours);
-  const ago = relativeTime(generatedAt);
+  const ago = relativeTime(generatedAt, Date.now(), t);
 
   return (
     <div className={`livebar ${state.level}`}>
@@ -119,15 +115,15 @@ export function LiveBar({ generatedAt, justUpdated, latestHour, expectedHours })
       {/* polite, not assertive: a data refresh must not interrupt whatever a
           screen-reader user is in the middle of. */}
       <span className="live-text" aria-live="polite">
-        {ago ? <>Updated {ago}</> : "Checking for data…"}
-        {state.level !== "fresh" ? <> · {state.label}</> : null}
+        {ago ? t("updatedAgo", ago) : t("checking")}
+        {state.level !== "fresh" ? <> · {t(`fresh.${state.level}`)}</> : null}
       </span>
       {latestHour ? (
         <span className="live-sub">
-          latest data hour {new Date(latestHour).toLocaleString()}
+          {t("latestHour", new Date(latestHour).toLocaleString(lang))}
         </span>
       ) : null}
-      {justUpdated ? <span className="live-new">new data</span> : null}
+      {justUpdated ? <span className="live-new">{t("newData")}</span> : null}
     </div>
   );
 }
@@ -172,8 +168,9 @@ export function CountUp({ value, duration = 900 }) {
 /* "Since you were last here". Appears only when something actually moved -
    see changesSince() for the thresholds and why they are not zero. */
 export function SinceLastVisit({ change, onDismiss }) {
+  const { t, label } = useLang();
   if (!change) return null;
-  const when = relativeTime(change.since);
+  const when = relativeTime(change.since, Date.now(), t);
   return (
     <div className="since">
       <div>
@@ -193,15 +190,15 @@ export function SinceLastVisit({ change, onDismiss }) {
                   className="swatch"
                   style={{ background: emotionColor(m.emotion) }}
                 />{" "}
-                {EMOTION_LABELS[m.emotion]} {m.delta > 0 ? "up" : "down"} to{" "}
+                {label("emotion", m.emotion)} {m.delta > 0 ? "↑" : "↓"}{" "}
                 {pct(m.share)}
               </span>
             ))}
           </>
         ) : null}
       </div>
-      <button className="toggle" onClick={onDismiss} aria-label="Dismiss">
-        Dismiss
+      <button className="toggle" onClick={onDismiss} aria-label={t("dismiss")}>
+        {t("dismiss")}
       </button>
     </div>
   );

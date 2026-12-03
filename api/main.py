@@ -38,6 +38,14 @@ from common.db import conn
 
 CACHE_SECONDS = 300
 
+SCOPE_STATEMENT_AR = (
+    "هذا يقيس كيف يتحدث عن الذكاء الاصطناعي من ينشرون علنًا، على منصات "
+    "بياناتها متاحة. ليس استطلاعًا للعالم وليس استفتاءً. الناشرون ليسوا "
+    "عينة عشوائية من أحد: يميلون إلى أن يكونوا أصغر سنًا وأكثر حضورًا على "
+    "الإنترنت وأكثر تقنية وأشد رأيًا من عامة الناس. اقرأ الاستطلاعات "
+    "المنشورة إلى جانبه كمراجعة للواقع."
+)
+
 SCOPE_STATEMENT = (
     "This measures how people who post publicly, on platforms with accessible "
     "data, talk about AI. It is not a survey of the world, and it is not a poll. "
@@ -167,6 +175,11 @@ def meta() -> dict:
 
     return {
         "scope_statement": SCOPE_STATEMENT,
+        # Served in both languages rather than translated in the
+        # frontend: this is the one paragraph the brief insists must
+        # appear, and a UI-side translation could silently go missing
+        # while the English stayed and looked fine.
+        "scope_statement_ar": SCOPE_STATEMENT_AR,
         # The UI words its freshness claim from this rather than hardcoding
         # one, so the page cannot promise an update rate the pipeline does
         # not deliver.

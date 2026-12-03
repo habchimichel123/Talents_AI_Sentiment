@@ -121,6 +121,64 @@ try {
   check("no failed /api/ requests", failedRequests.length === 0, failedRequests.join(", "));
   check("no page errors", pageErrors.length === 0, pageErrors.join(" | "));
 
+  // --- Arabic -------------------------------------------------------------
+  // The claim is that the UI switches FULLY. The way that fails is not a
+  // crash, it is four English labels left among the Arabic, so this counts
+  // Latin-script words in the visible copy rather than just looking for one
+  // Arabic string.
+  const toggle = page.locator(".lang-toggle");
+  if (await toggle.count()) {
+    await toggle.click();
+    await page.waitForTimeout(2500);
+    const ar = await page.evaluate(() => {
+      const copy = [
+        document.querySelector(".sub"),
+        document.querySelector(".scope"),
+        document.querySelector(".hero-lede"),
+        document.querySelector(".hero-note"),
+        ...document.querySelectorAll(".card h2"),
+        ...document.querySelectorAll(".card > .note"),
+        ...document.querySelectorAll(".hero-legend .key"),
+        ...document.querySelectorAll(".stat .k"),
+      ]
+        .filter(Boolean)
+        .map((el) => el.textContent.trim());
+      // Words of 3+ Latin letters. Product names (ChatGPT, Bluesky) are
+      // legitimately Latin, so they are allowed by name.
+      const ALLOWED = /ChatGPT|Bluesky|Mastodon|Hacker News|YouTube|Wikipedia|Claude|Gemini|Copilot|AI|AGI|SI|Pew|Ipsos|English/i;
+      const leftovers = [];
+      for (const text of copy) {
+        for (const w of text.match(/[A-Za-z]{3,}/g) ?? []) {
+          if (!ALLOWED.test(w)) leftovers.push(w);
+        }
+      }
+      return {
+        dir: document.documentElement.getAttribute("dir"),
+        lang: document.documentElement.getAttribute("lang"),
+        cards: [...document.querySelectorAll(".card h2")].map((h) => h.textContent),
+        leftovers: [...new Set(leftovers)],
+        scope: document.querySelector(".scope")?.textContent?.slice(0, 60),
+      };
+    });
+    console.log("  arabic dir  :", ar.dir, "lang:", ar.lang);
+    console.log("  arabic cards:", ar.cards.join(" | "));
+    console.log("  arabic scope:", ar.scope);
+    check("switching to Arabic sets dir=rtl", ar.dir === "rtl", ar.dir);
+    check("switching to Arabic sets lang=ar", ar.lang === "ar", ar.lang);
+    check(
+      "no untranslated English left in the visible copy",
+      ar.leftovers.length === 0,
+      ar.leftovers.slice(0, 8).join(", "),
+    );
+    await page.screenshot({ path: "site-arabic.png", fullPage: true });
+    // Back to English for the hero screenshot below.
+    await toggle.click();
+    await page.waitForTimeout(1500);
+  } else {
+    bad++;
+    console.log("  MISS  no language toggle on the page");
+  }
+
   await page.screenshot({ path: "site-hero.png" });
   await page.screenshot({ path: "site-full.png", fullPage: true });
   console.log("\n  screenshots: site-hero.png, site-full.png");

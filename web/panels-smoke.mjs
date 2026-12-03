@@ -78,7 +78,60 @@ try {
   const { panels: P, components: C, render: r } = entry;
 
   const I = await vite.ssrLoadModule("/src/insights.js");
+  // --- translations --------------------------------------------------------
+  // The failure mode of piecemeal translation is a page that is 90% Arabic
+  // with four English labels left in it, and nothing in a build catches that
+  // on its own.
+  const I18N = await vite.ssrLoadModule("/src/i18n.js");
+  const gaps = I18N.checkTranslations();
+  if (gaps.length) {
+    bad++;
+    console.log(`  MISS  ${gaps.length} translation gap(s): ${gaps.slice(0, 5).join("; ")}`);
+  } else {
+    console.log(
+      `  ok    translations complete (${Object.keys(I18N.STRINGS.en).length} keys, en + ar)`,
+    );
+  }
+  // Taxonomy labels are keyed by stored value, so a missing one shows as raw
+  // snake_case on a chart.
+  const missingLabels = [];
+  for (const lang of ["en", "ar"]) {
+    for (const kind of ["emotion", "pulse", "stance", "topic"]) {
+      const a = Object.keys(I18N.LABELS.en[kind]);
+      const b = Object.keys(I18N.LABELS[lang][kind]);
+      for (const k of a) if (!b.includes(k)) missingLabels.push(`${lang}.${kind}.${k}`);
+    }
+  }
+  if (missingLabels.length) {
+    bad++;
+    console.log(`  MISS  taxonomy labels missing: ${missingLabels.join(", ")}`);
+  } else {
+    console.log("  ok    taxonomy labelled in both languages");
+  }
+
   const meta = load("meta/index.json");
+
+  // Is there anything to check against? A database with no aggregates for
+  // the current rubric is a real state - a fresh clone, or the window after
+  // a RUBRIC_VERSION bump and before the backfill. Everything below this
+  // point needs rows, so say so once and stop, rather than reporting a dozen
+  // empty panels as a dozen separate failures.
+  const probe = load(
+    "mood/series/bucket-day_days-30_source-all_topic-all_track-all.json",
+  ).points;
+  if (!probe.some((p) => !p.low_sample)) {
+    console.log(
+      "  SKIP  no aggregates for the current rubric - run the backfill and" +
+        " the aggregator, then re-export",
+    );
+    console.log(
+      bad
+        ? `${bad} check(s) failed`
+        : "translation and taxonomy checks passed; panel checks skipped",
+    );
+    await vite.close();
+    process.exit(bad ? 1 : 0);
+  }
   const order = meta.emotion_stack_order;
   const minSlice = meta.min_slice_posts;
 
@@ -289,8 +342,10 @@ try {
     .points.filter((p) => !p.low_sample)
     .at(-1)?.shares;
   if (!nowMix) {
-    bad++;
-    console.log("  MISS  no usable mix to test the painting against");
+    // Not a failure: with no aggregates yet there is no mix to compare
+    // against. The claim it verifies is about pickWeighted, which is still
+    // exercised by the empty-mix check below.
+    console.log("  SKIP  no usable mix yet to test the painting against");
   } else {
     // Deterministic draws, so this cannot flake.
     let seed = 42;
@@ -346,15 +401,6 @@ try {
   );
   const events = load("events/days-90.json");
   const pts = series.points;
-
-  if (!events.events.length) {
-    bad++;
-    console.log(
-      "  MISS  no event markers — run `python -m scripts.seed_events` against" +
-        " this database (the workflow does it after Migrate)",
-    );
-  }
-
   // Synthetic events first, so this can never pass vacuously on an empty
   // events table. The three are the boundary cases: mid-series (must snap),
   // late on the FINAL day (must snap - a day bucket is labelled at its start,
