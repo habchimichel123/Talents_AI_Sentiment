@@ -19,6 +19,18 @@
  */
 import { EMOTION_LABELS, STANCE_LABELS } from "./api.js";
 
+/* Labels are injected rather than imported, because these functions are pure
+   and run outside React (the checks call them directly). Callers inside the
+   tree pass `label` from useLang(); without it the English names are used,
+   which is the right fallback and never a crash. */
+function emotionName(emotion, label) {
+  return label ? label("emotion", emotion) : (EMOTION_LABELS[emotion] ?? emotion);
+}
+
+function stanceName(stance, label) {
+  return label ? label("stance", stance) : (STANCE_LABELS[stance] ?? stance);
+}
+
 export const MIN_NOTEWORTHY = 0.02; // 2 percentage points
 
 export function mean(values) {
@@ -59,8 +71,8 @@ export function ordinal(n) {
 }
 
 /* Panel 1: one emotion in the headline mix, against its own recent history. */
-export function emotionNowInsight({ emotion, share, count, history }) {
-  const name = EMOTION_LABELS[emotion] ?? emotion;
+export function emotionNowInsight({ emotion, share, count, history, label }) {
+  const name = emotionName(emotion, label);
   const lines = [];
   const asOne = oneIn(share);
   if (asOne) lines.push(`${name} in ${asOne}${count ? ` (${count})` : ""}.`);
@@ -79,8 +91,8 @@ export function emotionNowInsight({ emotion, share, count, history }) {
 }
 
 /* Panel 2: one point on one emotion's line. */
-export function seriesPointInsight({ emotion, point, series }) {
-  const name = EMOTION_LABELS[emotion] ?? emotion;
+export function seriesPointInsight({ emotion, point, series, label }) {
+  const name = emotionName(emotion, label);
   const share = point?.share;
   const lines = [];
   if (typeof share !== "number") return lines;
@@ -106,17 +118,17 @@ export function seriesPointInsight({ emotion, point, series }) {
 }
 
 /* Panel 3: one topic, against how every topic reads on the same emotion. */
-export function topicInsight({ topic, topics, order, labels }) {
+export function topicInsight({ topic, topics, order, labels, label }) {
   const row = topics.find((t) => t.topic === topic);
   if (!row) return [];
-  const label = labels?.[topic] ?? topic;
+  const topicName = labels?.[topic] ?? topic;
   const lines = [];
 
   const leading = order.reduce(
     (best, e) => ((row.shares?.[e] ?? 0) > (row.shares?.[best] ?? 0) ? e : best),
     order[0],
   );
-  const leadName = EMOTION_LABELS[leading] ?? leading;
+  const leadName = emotionName(leading, label);
 
   // The comparison that makes this a finding rather than a number: how this
   // topic reads against the same emotion everywhere else.
@@ -150,7 +162,7 @@ export function topicInsight({ topic, topics, order, labels }) {
   lines.push(
     topic === "other"
       ? `${row.post_count.toLocaleString()} posts that fit no other topic.`
-      : `${row.post_count.toLocaleString()} posts about ${label.toLowerCase()}.`,
+      : `${row.post_count.toLocaleString()} posts about ${topicName.toLowerCase()}.`,
   );
   return lines;
 }
@@ -158,7 +170,7 @@ export function topicInsight({ topic, topics, order, labels }) {
 /* Panels 5 and 6: what makes this platform or track different from the rest.
    Reporting its biggest DIVERGENCE rather than its biggest share, because the
    largest share is usually the same emotion everywhere and says nothing. */
-export function unitInsight({ unit, units, order }) {
+export function unitInsight({ unit, units, order, label }) {
   const others = units.filter((u) => u.key !== unit.key && !u.low_sample);
   if (!others.length) return [`${unit.post_count.toLocaleString()} posts.`];
 
@@ -174,7 +186,7 @@ export function unitInsight({ unit, units, order }) {
   }
   const lines = [];
   if (best && Math.abs(best.delta) >= MIN_NOTEWORTHY) {
-    const name = EMOTION_LABELS[best.emotion] ?? best.emotion;
+    const name = emotionName(best.emotion, label);
     lines.push(`Most distinctive: ${name.toLowerCase()}, ${points(best.delta)} the others.`);
   } else {
     lines.push(`Reads much like the other sources.`);
@@ -184,7 +196,7 @@ export function unitInsight({ unit, units, order }) {
 }
 
 /* Panel 4: what a day's stance split actually says. */
-export function stancePointInsight({ point, order }) {
+export function stancePointInsight({ point, order, label }) {
   if (!point) return [];
   const lines = [];
   const top = order.reduce(
@@ -192,7 +204,7 @@ export function stancePointInsight({ point, order }) {
     order[0],
   );
   const share = point.shares?.[top] ?? 0;
-  lines.push(`${STANCE_LABELS[top] ?? top} leads, at ${Math.round(share * 100)}%.`);
+  lines.push(`${stanceName(top, label)} — ${Math.round(share * 100)}%`);
 
   // "observing" dominating is the normal state and the most misread number on
   // the panel: it means people are talking ABOUT AI without saying whether

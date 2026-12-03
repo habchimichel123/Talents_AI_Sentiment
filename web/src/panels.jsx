@@ -17,6 +17,7 @@ import {
 } from "recharts";
 import { STANCE_LABELS, animate, magnitudeColor, pct, stanceColor } from "./api.js";
 import { Insight, LowSample, SegmentedBar } from "./components.jsx";
+import { useLang } from "./lang.jsx";
 import {
   attentionInsight,
   stancePointInsight,
@@ -42,12 +43,13 @@ export function Empty({ children }) {
    measures most accurately is the one that carries the most meaning. */
 export const STANCE_ORDER = ["using", "forced", "avoiding", "observing"];
 
-function StanceTooltip({ active, payload, label }) {
+function StanceTooltip({ active, payload, label: axisLabel }) {
+  const { label } = useLang();
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload;
   return (
     <div className="tooltip">
-      <div className="t-title">{shortDate(label)}</div>
+      <div className="t-title">{shortDate(axisLabel)}</div>
       {STANCE_ORDER.map((stance) => {
         const value = row?.[stance];
         if (value == null) return null;
@@ -58,7 +60,7 @@ function StanceTooltip({ active, payload, label }) {
                 className="swatch"
                 style={{ background: stanceColor(stance) }}
               />
-              {STANCE_LABELS[stance]}
+              {label("stance", stance)}
             </span>
             <span className="val">{pct(value)}</span>
           </div>
@@ -68,7 +70,7 @@ function StanceTooltip({ active, payload, label }) {
         <span className="lab">Sample</span>
         <span className="val">{row?.post_count} posts</span>
       </div>
-      <Insight lines={stancePointInsight({ point: row, order: STANCE_ORDER })} />
+      <Insight lines={stancePointInsight({ point: row, order: STANCE_ORDER, label })} />
     </div>
   );
 }
@@ -147,7 +149,7 @@ export function StanceArea({ points, minSlice }) {
               className="swatch"
               style={{ background: stanceColor(stance) }}
             />
-            {STANCE_LABELS[stance]}
+            {label("stance", stance)}
           </span>
         ))}
       </div>
@@ -246,6 +248,7 @@ export function TrackGlossary() {
    A unit under the minimum is listed and labelled rather than dropped. Silently
    omitting a platform would imply it was not collected at all. */
 export function BarStack({ units, order, minSlice }) {
+  const { label, t } = useLang();
   const shown = units.filter((u) => !u.low_sample);
   if (!shown.length) {
     const best = units.reduce((a, u) => Math.max(a, u.post_count ?? 0), 0);
@@ -275,7 +278,7 @@ export function BarStack({ units, order, minSlice }) {
                   DIFFERS from its peers, which no amount of staring at
                   seven stacked colours will tell you. */}
               <p className="unit-insight">
-                {unitInsight({ unit, units, order }).join(" ")}
+                {unitInsight({ unit, units, order, label }).join(" ")}
               </p>
             </>
           )}

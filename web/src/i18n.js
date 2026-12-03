@@ -79,7 +79,7 @@ const en = {
     `Emotion mix of posts from the last 24 hours. Sample: ${n} posts.`,
   "panel.series": "Mood over time",
   "panel.series.note":
-    "Each emotion's share of daily posts, over the last 30 days. All panels use the same 0–60% scale, so they can be compared with each other.",
+    "Each emotion's share of daily posts, over the last 30 days. Every panel uses the same scale, so they can be compared with each other.",
   "panel.topics": "Mood by topic",
   "panel.topics.note": (min) =>
     `What people are talking about, and how they feel about each. Last 7 days. Topics with fewer than ${min} posts are omitted.`,
@@ -207,7 +207,7 @@ const ar = {
     `مزيج المشاعر في منشورات آخر ٢٤ ساعة. العينة: ${n} منشور.`,
   "panel.series": "المزاج عبر الزمن",
   "panel.series.note":
-    "حصة كل شعور من المنشورات اليومية خلال آخر ٣٠ يومًا. كل اللوحات تستخدم المقياس نفسه من ٠ إلى ٦٠٪، فيمكن مقارنتها ببعضها.",
+    "حصة كل شعور من المنشورات اليومية خلال آخر ٣٠ يومًا. كل اللوحات تستخدم المقياس نفسه، فيمكن مقارنتها ببعضها.",
   "panel.topics": "المزاج حسب الموضوع",
   "panel.topics.note": (min) =>
     `عمّ يتحدث الناس، وكيف يشعرون تجاه كل موضوع. آخر ٧ أيام. تُحذف المواضيع التي تقل منشوراتها عن ${min}.`,

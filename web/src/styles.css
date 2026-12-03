@@ -31,6 +31,8 @@
   --e-trust: #257de0;
   --e-resignation: #ee7fac;
   --e-humor: #f2a600;
+  --e-existential_threat: #9b3d7a;
+  --e-disgust: #7d8a3c;
 
   /* Stance colours. Validated as a 4-slot categorical palette in stack order
      (using, forced, avoiding, observing); the light steps carry a contrast
@@ -61,6 +63,8 @@
     --e-trust: #338ced;
     --e-resignation: #e24d8b;
     --e-humor: #d28e05;
+  --e-existential_threat: #b25596;
+  --e-disgust: #96a243;
 
   --s-using: #338ced;
   --s-forced: #d28e05;
@@ -85,6 +89,8 @@
   --e-trust: #338ced;
   --e-resignation: #e24d8b;
   --e-humor: #d28e05;
+  --e-existential_threat: #b25596;
+  --e-disgust: #96a243;
 
   --s-using: #338ced;
   --s-forced: #d28e05;

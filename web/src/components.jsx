@@ -172,7 +172,7 @@ function SparkTooltip({ active, payload, label: axisLabel, emotion, series }) {
           {point.post_count} {t("posts")}
         </span>
       </div>
-      <Insight lines={seriesPointInsight({ emotion, point, series: series ?? [] })} />
+      <Insight lines={seriesPointInsight({ emotion, point, series: series ?? [], label })} />
     </div>
   );
 }
@@ -188,6 +188,17 @@ export function EmotionSmallMultiples({
   eventBuckets = [],
 }) {
   const { label, t } = useLang();
+  // One scale across all nine panels, which is what the note above them
+  // claims. A fixed [0, 0.6] does NOT give that: Recharts extends a domain
+  // its data exceeds, so a day where one emotion took 100% rescaled that
+  // panel alone and the panels quietly stopped being comparable - which is
+  // the single comparison the small-multiple layout exists to support.
+  // 0.6 stays the floor, so a quiet week is not magnified into drama.
+  const maxShare = (points ?? []).reduce(
+    (m, p) => order.reduce((n, e) => Math.max(n, p.shares?.[e] ?? 0), m),
+    0,
+  );
+  const domainTop = Math.min(1, Math.max(0.6, Math.ceil(maxShare * 10) / 10));
   if (!points?.length) {
     return <LowSample count={0} min={minSlice} />;
   }
@@ -252,10 +263,11 @@ export function EmotionSmallMultiples({
                     size. 0-60% is a fixed scale wide enough for every
                     emotion share, so panels stay comparable. */}
                 <YAxis
-                  domain={[0, 0.6]}
+                  domain={[0, domainTop]}
                   // 30 clipped the leading digit: "60%" rendered as "0%"
                   // with the 6 cut off by the container's left edge.
                   width={38}
+                  ticks={[0, domainTop / 2, domainTop]}
                   tickFormatter={(v) => `${Math.round(v * 100)}%`}
                   tick={AXIS}
                   axisLine={false}
@@ -315,6 +327,7 @@ function TopicTooltip({ active, payload, label: axisLabel, topics, order, labels
           topics: topics ?? [],
           order: order ?? [],
           labels,
+          label,
         })}
       />
     </div>
