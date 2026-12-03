@@ -263,8 +263,8 @@ export function BarStack({ units, order, minSlice }) {
           <h3>{unit.title}</h3>
           <p className="cap">
             {unit.low_sample
-              ? `Not shown — ${unit.post_count.toLocaleString()} posts, under the ${minSlice} minimum.`
-              : `${unit.post_count.toLocaleString()} posts${
+              ? t("notShown", unit.post_count.toLocaleString(), minSlice)
+              : `${unit.post_count.toLocaleString()} ${t("posts")}${
                   unit.subtitle ? ` · ${unit.subtitle}` : ""
                 }`}
           </p>
@@ -305,23 +305,18 @@ export function RisingTerms({ terms, emojis, baselineComplete, periodDays }) {
   return (
     <>
       {baselineComplete ? null : (
-        <Empty>
-          The archive is not yet {periodDays * 2} days old, so the previous
-          period is empty and every term below counts as new. Rise and fall
-          starts working once there is that much history — the counts
-          themselves are real now.
-        </Empty>
+        <Empty>{tr("words.noBaseline", periodDays * 2)}</Empty>
       )}
       <div className="terms" style={{ marginTop: baselineComplete ? 0 : 16 }}>
         <div>
-          <h3>Words</h3>
+          <h3>{tr("words")}</h3>
           {list.length ? (
             list.map((t) => (
               <div className="termrow" key={t.term}>
                 <span className="name">
                   <span className="text">{t.term}</span>
                   {baselineComplete && t.is_new ? (
-                    <span className="badge">new</span>
+                    <span className="badge">{tr("new")}</span>
                   ) : null}
                 </span>
                 <span
@@ -344,11 +339,11 @@ export function RisingTerms({ terms, emojis, baselineComplete, periodDays }) {
               </div>
             ))
           ) : (
-            <Empty>No word appeared often enough to rank yet.</Empty>
+            <Empty>{tr("noWords")}</Empty>
           )}
         </div>
         <div>
-          <h3>Emojis</h3>
+          <h3>{tr("emojis")}</h3>
           {chips.length ? (
             <div className="chips">
               {chips.map((e) => (
@@ -359,7 +354,7 @@ export function RisingTerms({ terms, emojis, baselineComplete, periodDays }) {
               ))}
             </div>
           ) : (
-            <Empty>No emoji appeared often enough to rank yet.</Empty>
+            <Empty>{tr("noEmojis")}</Empty>
           )}
         </div>
       </div>
@@ -388,7 +383,7 @@ function AttentionTooltip({ active, payload, label, series }) {
     <div className="tooltip">
       <div className="t-title">{shortDate(label)}</div>
       <div className="t-row">
-        <span className="lab">Pageviews</span>
+        <span className="lab">{t("pageviews")}</span>
         <span className="val">
           {Number(payload[0].value).toLocaleString()}
         </span>
@@ -399,14 +394,12 @@ function AttentionTooltip({ active, payload, label, series }) {
 }
 
 export function Attention({ total, articles, caveat }) {
+  const { t } = useLang();
   const series = total ?? [];
   const list = articles ?? [];
   if (!series.length) {
     return (
-      <Empty>
-        No pageview data yet. Wikipedia publishes daily counts about a day
-        behind, so this fills in after the first run that reaches it.
-      </Empty>
+      <Empty>{t("attention.empty")}</Empty>
     );
   }
   const colour = magnitudeColor();
@@ -463,7 +456,7 @@ export function Attention({ total, articles, caveat }) {
         </ResponsiveContainer>
       </div>
       <h3 style={{ fontSize: "0.85rem", margin: "16px 0 10px" }}>
-        Which pages, over this period
+        {t("attention.which")}
       </h3>
       {list.map((a) => (
         <div className="termrow" key={a.article}>
@@ -490,12 +483,11 @@ export function Attention({ total, articles, caveat }) {
    different questions, so plotting them on one axis next to our shares would
    assert a like-for-like comparison that does not exist. */
 export function RealityCheck({ points }) {
+  const { t } = useLang();
   if (!points?.length) {
     return (
       <Empty>
-        No survey figures have been entered yet. They are added by hand from
-        published reports, with a link to each, so that they can be checked.
-        See <code>scripts/seed_surveys.py</code>.
+        {t("reality.empty")} <code>scripts/seed_surveys.py</code>
       </Empty>
     );
   }
@@ -503,10 +495,10 @@ export function RealityCheck({ points }) {
     <table className="surveys">
       <thead>
         <tr>
-          <th>Figure</th>
-          <th>Who was asked</th>
-          <th>Question</th>
-          <th>Source</th>
+          <th>{t("reality.figure")}</th>
+          <th>{t("reality.who")}</th>
+          <th>{t("reality.question")}</th>
+          <th>{t("reality.source")}</th>
         </tr>
       </thead>
       <tbody>
