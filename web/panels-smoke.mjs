@@ -120,6 +120,50 @@ try {
     "mood/series/bucket-day_days-30_source-all_topic-all_track-all.json",
   ).points;
   if (!probe.some((p) => !p.low_sample)) {
+    // Before giving up, render every panel against SYNTHETIC data. Without
+    // this the whole suite skips on a machine with no aggregates, and a
+    // component that simply does not run - a hook never called, a variable
+    // never in scope - ships to CI undetected. That is not hypothetical:
+    // StanceArea called label() without obtaining it, passed here, and
+    // failed in CI where there was data to render.
+    const order9 = meta.emotion_stack_order;
+    const shares = Object.fromEntries(order9.map((e, i) => [e, i === 0 ? 0.5 : 0.5 / (order9.length - 1)]));
+    const counts = Object.fromEntries(order9.map((e) => [e, 10]));
+    const stancePts = [
+      {
+        t: "2026-12-01T00:00:00+00:00",
+        post_count: 120,
+        low_sample: false,
+        shares: { using: 0.3, avoiding: 0.1, forced: 0.1, observing: 0.5 },
+      },
+    ];
+    const units = [
+      { key: "bluesky", title: "bluesky", post_count: 120, low_sample: false, shares, counts, subtitle: "x" },
+      { key: "youtube", title: "youtube", post_count: 90, low_sample: false, shares, counts, subtitle: "y" },
+    ];
+    const cases = [
+      ["StanceArea", P.StanceArea, { points: stancePts, minSlice: 30 }],
+      ["StanceTable", P.StanceTable, { points: stancePts }],
+      ["BarStack", P.BarStack, { units, order: order9, minSlice: 30 }],
+      ["RisingTerms", P.RisingTerms, { terms: [{ term: "x", now: 5, previous: 1, delta: 4, ratio: 2, is_new: false }], emojis: [{ term: "x", now: 3 }], baselineComplete: true, periodDays: 7 }],
+      ["RealityCheck", P.RealityCheck, { points: [] }],
+      ["Attention", P.Attention, { total: [{ t: "2026-12-01", views: 10 }], articles: [{ article: "a", label: "A", total: 10, points: [] }], caveat: "c" }],
+      ["TrackGlossary", P.TrackGlossary, {}],
+      ["EmotionSmallMultiples", C.EmotionSmallMultiples, { points: [{ t: "2026-12-01T00:00:00+00:00", post_count: 100, low_sample: false, shares }], order: order9, minSlice: 30 }],
+      ["TopicBars", C.TopicBars, { topics: [{ topic: "jobs", post_count: 100, low_sample: false, shares }], order: order9, labels: { jobs: "Jobs" }, minSlice: 30 }],
+      ["SegmentedBar", C.SegmentedBar, { shares, counts, order: order9 }],
+    ];
+    for (const [name, Component, props] of cases) {
+      try {
+        const html = r(Component, props);
+        if (!html || html.length < 10) throw new Error("rendered nothing");
+      } catch (e) {
+        bad++;
+        console.log(`  MISS  ${name} fails to render: ${e.message}`);
+      }
+    }
+    if (!bad) console.log(`  ok    all ${cases.length} panels render on synthetic data`);
+
     console.log(
       "  SKIP  no aggregates for the current rubric - run the backfill and" +
         " the aggregator, then re-export",

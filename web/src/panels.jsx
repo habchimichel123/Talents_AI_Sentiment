@@ -15,7 +15,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { STANCE_LABELS, animate, magnitudeColor, pct, stanceColor } from "./api.js";
+import { animate, magnitudeColor, pct, stanceColor } from "./api.js";
 import { Insight, LowSample, SegmentedBar } from "./components.jsx";
 import { useLang } from "./lang.jsx";
 import {
@@ -80,6 +80,7 @@ function StanceTooltip({ active, payload, label: axisLabel }) {
    emotion equivalent was not - and the stack earns its place here, because
    these four are mutually exclusive and do sum to the whole. */
 export function StanceArea({ points, minSlice }) {
+  const { label } = useLang();
   const usable = (points ?? []).filter((p) => !p.low_sample);
   if (!usable.length) {
     const last = points?.[points.length - 1];
@@ -159,17 +160,18 @@ export function StanceArea({ points, minSlice }) {
 
 /* The table view that the light stance palette's contrast warning obliges. */
 export function StanceTable({ points }) {
+  const { label, t } = useLang();
   const rows = (points ?? []).filter((p) => !p.low_sample).slice(-14).reverse();
   if (!rows.length) return null;
   return (
     <table className="dataview">
       <thead>
         <tr>
-          <th>Day</th>
+          <th>{t("panel.series")}</th>
           {STANCE_ORDER.map((s) => (
-            <th key={s}>{STANCE_LABELS[s]}</th>
+            <th key={s}>{label("stance", s)}</th>
           ))}
-          <th>Posts</th>
+          <th>{t("posts")}</th>
         </tr>
       </thead>
       <tbody>
