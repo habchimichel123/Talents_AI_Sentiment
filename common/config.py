@@ -304,6 +304,28 @@ PULSE_BEHAVIOUR: dict[str, dict[str, str]] = {
 # separately. One constant now, so being wrong about it is one edit to fix.
 EXPECTED_UPDATE_HOURS: int = 24
 
+# The same skew notes in Arabic. Served alongside the English rather than
+# translated in the frontend: they are the honesty disclaimer the brief is
+# most insistent about, and a client-side translation can go missing quietly
+# while the English still renders and looks complete.
+SOURCE_LABELS_AR: dict[str, str] = {
+    "bluesky": "بلوسكاي - ميل تقني، متبنون مبكرون، ميول يسارية",
+    "youtube": "تعليقات يوتيوب - جمهور عام، يميل إلى ردود الفعل على إطار الفيديو",
+    "hackernews": "هاكر نيوز - محترفو برمجيات، ميل صناعي قوي",
+    "reddit": (
+        "ريديت - واسع لكنه مُشكَّل بالمجتمعات الفرعية؛ المنشورات فقط دون "
+        "سلاسل التعليقات، فهو ما ينشره الناس لا كيف يتجادلون"
+    ),
+    "mastodon": (
+        "ماستودون - الفيديفيرس، ميل إلى المصادر المفتوحة والخصوصية؛ مجموع "
+        "من خطوط الوسوم، أي المنشورات التي اختار كاتبها وسمها فقط"
+    ),
+    "gdelt": (
+        "جي دي إي إل تي - عناوين أخبار لا أشخاص: هذه طريقة المؤسسات في تأطير "
+        "الذكاء الاصطناعي، وهي شيء مختلف عن شعور الناس تجاهه"
+    ),
+}
+
 SOURCE_LABELS: dict[str, str] = {
     "bluesky": "Bluesky - tech-forward, early-adopter, left-leaning skew",
     "youtube": "YouTube comments - broad audience, skews toward reactions to video framing",

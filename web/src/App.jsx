@@ -174,7 +174,7 @@ export default function App() {
         low_sample: s.low_sample,
         shares: s.shares,
         counts: s.counts,
-        subtitle: s.label,
+        subtitle: lang === "ar" ? (s.label_ar || s.label) : s.label,
       })),
     [sources.data],
   );
@@ -562,7 +562,9 @@ export default function App() {
         </p>
         <ul>
           {Object.entries(meta.data?.source_labels ?? {}).map(([k, v]) => (
-            <li key={k}>{v}</li>
+            <li key={k}>
+              {lang === "ar" ? (meta.data?.source_labels_ar?.[k] ?? v) : v}
+            </li>
           ))}
         </ul>
 

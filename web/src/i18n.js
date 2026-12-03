@@ -36,6 +36,7 @@ const en = {
   dismiss: "Dismiss",
   posts: "posts",
   day: "Day",
+  "ins.oneInN": (n) => `about 1 in ${n} posts`,
   // --- insight sentences ---
   // Composed prose rather than labels. `points` is signed: the caller passes
   // the already-rounded magnitude and a direction, because "3 points above"
@@ -219,6 +220,7 @@ const ar = {
   dismiss: "إخفاء",
   posts: "منشور",
   day: "اليوم",
+  "ins.oneInN": (n) => `نحو منشور من كل ${n}`,
   "ins.oneIn": (name, oneIn, count) =>
     `${name} في ${oneIn}${count ? ` (${count})` : ""}.`,
   "ins.inLine": (days) => `متوافق مع آخر ${days} أيام.`,

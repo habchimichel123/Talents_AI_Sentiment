@@ -28,6 +28,7 @@ from common.config import (
     EMOTIONS,
     EXPECTED_UPDATE_HOURS,
     SOURCE_LABELS,
+    SOURCE_LABELS_AR,
     SOURCES,
     STANCES,
     TOPICS,
@@ -209,6 +210,7 @@ def meta() -> dict:
         # Charts must stack in this order; see common/config.py for why.
         "emotion_stack_order": list(EMOTION_STACK_ORDER),
         "source_labels": SOURCE_LABELS,
+        "source_labels_ar": SOURCE_LABELS_AR,
         "sources_status": [
             {
                 "source": r["source"],
@@ -454,6 +456,7 @@ def sources(track: str = Query("all"), hours: int = Query(168, ge=1, le=8760)) -
             {
                 "source": source,
                 "label": SOURCE_LABELS.get(source, ""),
+                "label_ar": SOURCE_LABELS_AR.get(source, ""),
                 **data,
             }
         )

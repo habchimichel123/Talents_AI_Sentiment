@@ -53,6 +53,7 @@ const EN_FALLBACK = {
   "ins.typicalLookups": "A typical day for look-ups.",
   "ins.attentionCaveat":
     "Attention, not approval: this counts people who looked, not what they felt.",
+  "ins.oneInN": (n) => `about 1 in ${n} posts`,
 };
 
 export function mean(values) {
@@ -69,10 +70,9 @@ export function points(delta) {
 /* "about 1 in 5 posts". Only where the fraction is one a person can hold in
    their head - below ~4% the nearest "1 in N" is noise, and above half it is
    a clumsier way of saying "most". */
-export function oneIn(share) {
+export function oneIn(share, t = fallbackT) {
   if (typeof share !== "number" || share < 0.04 || share > 0.5) return null;
-  const n = Math.round(1 / share);
-  return `about 1 in ${n} posts`;
+  return t("ins.oneInN", Math.round(1 / share));
 }
 
 /* Where a value sits in a set, as "2nd of 7". */
@@ -95,7 +95,7 @@ export function ordinal(n) {
 export function emotionNowInsight({ emotion, share, count, history, label, t = fallbackT }) {
   const name = emotionName(emotion, label);
   const lines = [];
-  const asOne = oneIn(share);
+  const asOne = oneIn(share, t);
   if (asOne) lines.push(t("ins.oneIn", name, asOne, count));
 
   const past = (history ?? []).map((p) => p.shares?.[emotion]).filter((v) => v != null);
