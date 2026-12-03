@@ -140,6 +140,17 @@ try {
         ...document.querySelectorAll(".card > .note"),
         ...document.querySelectorAll(".hero-legend .key"),
         ...document.querySelectorAll(".stat .k"),
+        // These were the blind spot: the scan reported the page clean while
+        // the headline block and every insight were still English, because
+        // it simply never looked at them.
+        document.querySelector(".hero .big"),
+        document.querySelector(".hero .meta"),
+        ...document.querySelectorAll(".panel-insight"),
+        ...document.querySelectorAll(".unit-insight"),
+        ...document.querySelectorAll(".seglegend .key"),
+        ...document.querySelectorAll("table.surveys th"),
+        ...document.querySelectorAll(".terms h3"),
+        ...document.querySelectorAll(".glossary dt"),
       ]
         .filter(Boolean)
         .map((el) => el.textContent.trim());

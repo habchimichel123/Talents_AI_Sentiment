@@ -44,7 +44,7 @@ export function Empty({ children }) {
 export const STANCE_ORDER = ["using", "forced", "avoiding", "observing"];
 
 function StanceTooltip({ active, payload, label: axisLabel }) {
-  const { label } = useLang();
+  const { label, t } = useLang();
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload;
   return (
@@ -70,7 +70,7 @@ function StanceTooltip({ active, payload, label: axisLabel }) {
         <span className="lab">Sample</span>
         <span className="val">{row?.post_count} posts</span>
       </div>
-      <Insight lines={stancePointInsight({ point: row, order: STANCE_ORDER, label })} />
+      <Insight lines={stancePointInsight({ point: row, order: STANCE_ORDER, label, t })} />
     </div>
   );
 }
@@ -280,7 +280,7 @@ export function BarStack({ units, order, minSlice }) {
                   DIFFERS from its peers, which no amount of staring at
                   seven stacked colours will tell you. */}
               <p className="unit-insight">
-                {unitInsight({ unit, units, order, label }).join(" ")}
+                {unitInsight({ unit, units, order, label, t }).join(" ")}
               </p>
             </>
           )}
@@ -296,6 +296,7 @@ export function BarStack({ units, order, minSlice }) {
    in the list, so the comparison is within the panel and nothing suggests a
    share of the corpus. */
 export function RisingTerms({ terms, emojis, baselineComplete, periodDays }) {
+  const { t: tr } = useLang();
   const list = terms ?? [];
   const chips = emojis ?? [];
   const topN = list.reduce((a, t) => Math.max(a, t.now), 1);
@@ -325,7 +326,7 @@ export function RisingTerms({ terms, emojis, baselineComplete, periodDays }) {
                 </span>
                 <span
                   className="n"
-                  title={termInsight({ term: t, baselineComplete }).join(" ")}
+                  title={termInsight({ term: t, baselineComplete, t: tr }).join(" ")}
                 >
                   {t.now.toLocaleString()}
                   {baselineComplete && !t.is_new
@@ -380,6 +381,7 @@ export function RisingTerms({ terms, emojis, baselineComplete, periodDays }) {
  * the composition, as magnitude in a single hue.
  */
 function AttentionTooltip({ active, payload, label, series }) {
+  const { t } = useLang();
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
@@ -391,7 +393,7 @@ function AttentionTooltip({ active, payload, label, series }) {
           {Number(payload[0].value).toLocaleString()}
         </span>
       </div>
-      <Insight lines={attentionInsight({ point, series: series ?? [] })} />
+      <Insight lines={attentionInsight({ point, series: series ?? [], t })} />
     </div>
   );
 }

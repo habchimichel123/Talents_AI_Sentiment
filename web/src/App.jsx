@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { EMOTION_LABELS, TOPIC_LABELS, get, pct } from "./api.js";
+import { TOPIC_LABELS, get, pct } from "./api.js";
 import { Artwork } from "./Artwork.jsx";
 import { CountUp, LiveBar, SinceLastVisit, useLiveManifest } from "./LiveBar.jsx";
 import { emotionNowInsight } from "./insights.js";
@@ -334,13 +334,16 @@ export default function App() {
           <>
             <div className="hero">
               <span className="big">
-                {dominant ? EMOTION_LABELS[dominant[0]] : "—"}
+                {dominant ? label("emotion", dominant[0]) : "—"}
               </span>
               <span className="meta">
-                leads at {dominant ? pct(dominant[1]) : "—"} of{" "}
-                {now.data.post_count} posts
+                {t(
+                  "hero.leads",
+                  dominant ? pct(dominant[1]) : "—",
+                  now.data.post_count,
+                )}
                 {now.data.avg_intensity
-                  ? ` · average intensity ${now.data.avg_intensity}/5`
+                  ? t("hero.intensity", now.data.avg_intensity)
                   : ""}
               </span>
             </div>
@@ -356,6 +359,8 @@ export default function App() {
                   share: dominant[1],
                   count: now.data.counts?.[dominant[0]],
                   history: series.data?.points ?? [],
+                  label,
+                  t,
                 }).join(" ")}
               </p>
             ) : null}

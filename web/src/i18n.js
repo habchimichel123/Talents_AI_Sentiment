@@ -36,6 +36,56 @@ const en = {
   dismiss: "Dismiss",
   posts: "posts",
   day: "Day",
+  // --- insight sentences ---
+  // Composed prose rather than labels. `points` is signed: the caller passes
+  // the already-rounded magnitude and a direction, because "3 points above"
+  // and "أعلى بـ ٣ نقاط" put the number in different places.
+  "ins.oneIn": (name, oneIn, count) =>
+    `${name} in ${oneIn}${count ? ` (${count})` : ""}.`,
+  "ins.inLine": (days) => `In line with the last ${days} days.`,
+  "ins.vsAverage": (n, dir, days) =>
+    `${n} point${n === 1 ? "" : "s"} ${dir === "up" ? "above" : "below"} its ${days}-day average.`,
+  "ins.typicalDay": (name) => `A typical day for ${name.toLowerCase()}.`,
+  "ins.vsWindowAverage": (n, dir, days) =>
+    `${n} point${n === 1 ? "" : "s"} ${dir === "up" ? "above" : "below"} the ${days}-day average.`,
+  "ins.highest": "Highest in this window.",
+  "ins.lowest": "Lowest in this window.",
+  "ins.smallSample": (n) =>
+    `Only ${n} posts, so treat the exact figure loosely.`,
+  "ins.leadsTypical": (name) =>
+    `${name} leads here, as it does across topics generally.`,
+  "ins.leadsBy": (name, n, dir) =>
+    `${name} leads here, ${n} point${n === 1 ? "" : "s"} ${dir === "up" ? "above" : "below"} the other topics.`,
+  "ins.leadsPlain": (name) => `${name} leads here.`,
+  "ins.mostOf": (name, total) =>
+    `The most ${name.toLowerCase()} topic of the ${total}.`,
+  "ins.nthMostOf": (rank, name, total) =>
+    `${rank} most ${name.toLowerCase()} of ${total} topics.`,
+  "ins.postsAbout": (n, topic) => `${n} posts about ${topic.toLowerCase()}.`,
+  "ins.postsOther": (n) => `${n} posts that fit no other topic.`,
+  "ins.distinctive": (name, n, dir) =>
+    `Most distinctive: ${name.toLowerCase()}, ${n} point${n === 1 ? "" : "s"} ${dir === "up" ? "above" : "below"} the others.`,
+  "ins.likeOthers": "Reads much like the other sources.",
+  "ins.stanceLeads": (name, share) => `${name} — ${share}%`,
+  "ins.observingMeans":
+    "Most posts discuss AI without saying whether the author uses it.",
+  "ins.usingRatio": (x) =>
+    `Of those who say, ${x}x as many use it as avoid it.`,
+  "ins.avoidingMore": "Of those who say, more avoid it than use it.",
+  "ins.mentions": (n) => `${n} mentions in this period.`,
+  "ins.noBaseline":
+    "No comparable earlier period yet, so this is a count, not a rise.",
+  "ins.brandNew": "Did not appear at all in the previous period.",
+  "ins.timesPrevious": (x, prev) => `${x}x the previous period (${prev}).`,
+  "ins.downFrom": (prev) => `Down from ${prev} in the previous period.`,
+  "ins.levelWith": (prev) => `About level with the previous period (${prev}).`,
+  "ins.aboveAverage": (pct, days) => `${pct}% above the ${days}-day average.`,
+  "ins.belowAverage": (pct, days) => `${pct}% below the ${days}-day average.`,
+  "ins.typicalLookups": "A typical day for look-ups.",
+  "ins.attentionCaveat":
+    "Attention, not approval: this counts people who looked, not what they felt.",
+  "hero.leads": (share, n) => `leads at ${share} of ${n} posts`,
+  "hero.intensity": (v) => ` · average intensity ${v}/5`,
   sample: "Sample",
 
   // --- tracks ---
@@ -169,6 +219,47 @@ const ar = {
   dismiss: "إخفاء",
   posts: "منشور",
   day: "اليوم",
+  "ins.oneIn": (name, oneIn, count) =>
+    `${name} في ${oneIn}${count ? ` (${count})` : ""}.`,
+  "ins.inLine": (days) => `متوافق مع آخر ${days} أيام.`,
+  "ins.vsAverage": (n, dir, days) =>
+    `${dir === "up" ? "أعلى" : "أدنى"} بـ ${n} نقطة من متوسط ${days} أيام.`,
+  "ins.typicalDay": (name) => `يوم معتاد بالنسبة لـ${name}.`,
+  "ins.vsWindowAverage": (n, dir, days) =>
+    `${dir === "up" ? "أعلى" : "أدنى"} بـ ${n} نقطة من متوسط ${days} أيام.`,
+  "ins.highest": "الأعلى في هذه الفترة.",
+  "ins.lowest": "الأدنى في هذه الفترة.",
+  "ins.smallSample": (n) => `${n} منشور فقط، فتعامل مع الرقم بتحفظ.`,
+  "ins.leadsTypical": (name) => `${name} يتصدر هنا، كما يتصدر في المواضيع عمومًا.`,
+  "ins.leadsBy": (name, n, dir) =>
+    `${name} يتصدر هنا، ${dir === "up" ? "أعلى" : "أدنى"} بـ ${n} نقطة من بقية المواضيع.`,
+  "ins.leadsPlain": (name) => `${name} يتصدر هنا.`,
+  "ins.mostOf": (name, total) => `أكثر المواضيع ${name} من بين ${total}.`,
+  "ins.nthMostOf": (rank, name, total) =>
+    `المرتبة ${rank} في ${name} من ${total} مواضيع.`,
+  "ins.postsAbout": (n, topic) => `${n} منشور عن ${topic}.`,
+  "ins.postsOther": (n) => `${n} منشور لا يندرج تحت موضوع آخر.`,
+  "ins.distinctive": (name, n, dir) =>
+    `أبرز ما يميزه: ${name}، ${dir === "up" ? "أعلى" : "أدنى"} بـ ${n} نقطة من البقية.`,
+  "ins.likeOthers": "يقرأ مثل بقية المصادر إلى حد كبير.",
+  "ins.stanceLeads": (name, share) => `${name} — ٪${share}`,
+  "ins.observingMeans":
+    "معظم المنشورات تناقش الذكاء الاصطناعي دون أن تذكر إن كان كاتبها يستخدمه.",
+  "ins.usingRatio": (x) => `ممن ذكروا، من يستخدمه ${x} أضعاف من يتجنبه.`,
+  "ins.avoidingMore": "ممن ذكروا، من يتجنبه أكثر ممن يستخدمه.",
+  "ins.mentions": (n) => `${n} إشارة في هذه الفترة.`,
+  "ins.noBaseline": "لا توجد فترة سابقة قابلة للمقارنة بعد، فهذا عدد لا صعود.",
+  "ins.brandNew": "لم يظهر إطلاقًا في الفترة السابقة.",
+  "ins.timesPrevious": (x, prev) => `${x} أضعاف الفترة السابقة (${prev}).`,
+  "ins.downFrom": (prev) => `انخفض عن ${prev} في الفترة السابقة.`,
+  "ins.levelWith": (prev) => `قريب من الفترة السابقة (${prev}).`,
+  "ins.aboveAverage": (pct, days) => `أعلى بـ ٪${pct} من متوسط ${days} يومًا.`,
+  "ins.belowAverage": (pct, days) => `أدنى بـ ٪${pct} من متوسط ${days} يومًا.`,
+  "ins.typicalLookups": "يوم معتاد من عمليات البحث.",
+  "ins.attentionCaveat":
+    "انتباه لا موافقة: هذا يحصي من بحث، لا ما شعر به.",
+  "hero.leads": (share, n) => `يتصدر بنسبة ${share} من ${n} منشور`,
+  "hero.intensity": (v) => ` · متوسط الشدة ${v}/٥`,
   sample: "العينة",
 
   "track.all": "كل الحديث عن الذكاء الاصطناعي",

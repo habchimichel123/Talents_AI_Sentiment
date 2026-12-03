@@ -172,7 +172,7 @@ function SparkTooltip({ active, payload, label: axisLabel, emotion, series }) {
           {point.post_count} {t("posts")}
         </span>
       </div>
-      <Insight lines={seriesPointInsight({ emotion, point, series: series ?? [], label })} />
+      <Insight lines={seriesPointInsight({ emotion, point, series: series ?? [], label, t })} />
     </div>
   );
 }
@@ -328,6 +328,7 @@ function TopicTooltip({ active, payload, label: axisLabel, topics, order, labels
           order: order ?? [],
           labels,
           label,
+          t,
         })}
       />
     </div>
