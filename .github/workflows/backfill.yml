@@ -1,0 +1,59 @@
+# Re-classify the stored backlog under the current rubric version.
+#
+# Manual only, and it spends money - which is why it is not part of the
+# hourly pipeline. Run it once after a RUBRIC_VERSION bump, then let the
+# pipeline take over.
+#
+# It must run here rather than on a laptop because the data is in Neon and
+# the credentials are GitHub secrets.
+name: Backfill the rubric
+
+on:
+  workflow_dispatch:
+    inputs:
+      spend:
+        description: "Actually classify (otherwise it only estimates)"
+        required: true
+        default: "no"
+        type: choice
+        options: ["no", "yes"]
+      max_usd:
+        description: "Stop after spending this much, in dollars"
+        required: false
+        default: "0.50"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Two backfills against one database would classify the same posts twice
+  # and pay twice for rows the second one cannot insert.
+  group: classify
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - name: Migrate
+        run: python -m common.db
+      - name: Backfill
+        run: |
+          python -m scripts.backfill_rubric \
+            ${{ github.event.inputs.spend == 'yes' && '--spend' || '' }} \
+            --max-usd "${{ github.event.inputs.max_usd || '0.50' }}"
+      - name: Rebuild the aggregates
+        if: github.event.inputs.spend == 'yes'
+        # Without this the classifications exist and every chart is still
+        # empty, because the dashboard reads hourly_mood, not classifications.
+        run: python -m scripts.run_pipeline --only aggregate --aggregate-hours 2000
