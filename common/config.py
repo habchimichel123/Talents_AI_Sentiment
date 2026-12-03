@@ -26,6 +26,11 @@ def _dec(key: str, default: str) -> Decimal:
     return Decimal(raw if raw else default)
 
 
+# Languages the instrument reports on. A dimension of the aggregate, not a
+# filter: see migration 004 and tests/test_language_dimension.py for why the
+# two are kept apart rather than averaged.
+LANGUAGES: tuple[str, ...] = ("en", "ar")
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str
@@ -52,7 +57,7 @@ class Settings:
     # Posts whose language is unknown are excluded rather than assumed English.
     # Both are reported, and kept apart rather than averaged: see the
     # `language` dimension added in migration 004.
-    aggregate_languages: tuple[str, ...] = ("en", "ar")
+    aggregate_languages: tuple[str, ...] = LANGUAGES
 
     # Posts whose text is older than this have `text` nulled. Aggregates survive.
     text_retention_days: int = 30

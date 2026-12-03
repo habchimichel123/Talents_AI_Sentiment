@@ -240,6 +240,7 @@ def mood_now(
             from hourly_mood h, jsonb_each_text(h.emotion_counts) e
             where h.rubric_version = %s
               and h.source = %s and h.track = %s and h.topic = 'all'
+              and h.language = 'all'
               and h.hour > now() - make_interval(hours => %s)
             group by e.key
             """,
@@ -252,6 +253,7 @@ def mood_now(
             from hourly_mood
             where rubric_version = %s and source = %s and track = %s
               and topic = 'all' and hour > now() - make_interval(hours => %s)
+              and language = 'all'
             """,
             (RUBRIC_VERSION, source, track, hours),
         ).fetchone()
@@ -291,6 +293,7 @@ def mood_series(
             from hourly_mood h, jsonb_each_text(h.emotion_counts) e
             where h.rubric_version = %s
               and h.source = %s and h.track = %s and h.topic = %s
+              and h.language = 'all'
               and h.hour > now() - make_interval(days => %s)
             group by 1, 2
             order by 1
@@ -337,6 +340,7 @@ def mood_by_topic(
             from hourly_mood h, jsonb_each_text(h.emotion_counts) e
             where h.rubric_version = %s
               and h.source = %s and h.track = %s and h.topic <> 'all'
+              and h.language = 'all'
               and h.hour > now() - make_interval(hours => %s)
             group by 1, 2
             """,
@@ -384,6 +388,7 @@ def stance_series(
             from hourly_mood h, jsonb_each_text(h.stance_counts) s
             where h.rubric_version = %s
               and h.source = %s and h.track = %s and h.topic = 'all'
+              and h.language = 'all'
               and h.hour > now() - make_interval(days => %s)
             group by 1, 2
             order by 1
@@ -464,6 +469,7 @@ def words(
                 from hourly_mood h, jsonb_array_elements(h.{column}) item
                 where h.rubric_version = %s
                   and h.source = %s and h.track = %s and h.topic = 'all'
+                  and h.language = 'all'
                   and h.hour >  now() - make_interval(days => %s)
                   and h.hour <= now() - make_interval(days => %s)
                 group by 1
