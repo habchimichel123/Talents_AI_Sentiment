@@ -198,47 +198,21 @@ export function StanceTable({ points }) {
  * about what the technology is or when it arrives.
  */
 export function TrackGlossary() {
+  const { t } = useLang();
+  const rows = [
+    ["gloss.ai", "gloss.ai.body"],
+    ["gloss.agi", "gloss.agi.body"],
+    ["gloss.si", "gloss.si.body"],
+    ["gloss.split", "gloss.split.body"],
+  ];
   return (
     <dl className="glossary">
-      <div>
-        <dt>AI</dt>
-        <dd>
-          The technology that exists today: chatbots, image generators, coding
-          assistants, recommendation feeds. Each system is built for particular
-          tasks, however broad the range has become.
-        </dd>
-      </div>
-      <div>
-        <dt>AGI — artificial general intelligence</dt>
-        <dd>
-          A hypothetical system that matches human ability across essentially
-          any cognitive task, rather than being built for specific ones. It
-          does not exist; whether it is close, far off, or incoherent as a goal
-          is exactly what people argue about.
-        </dd>
-      </div>
-      <div>
-        <dt>SI — superintelligence</dt>
-        <dd>
-          Also hypothetical, and a step beyond AGI: substantially better than
-          the best humans at essentially everything, including improving
-          itself. This is the term most tied to the safety and existential-risk
-          conversation.
-        </dd>
-      </div>
-      <div>
-        <dt>How this dashboard splits them</dt>
-        <dd>
-          By keyword, nothing cleverer. A post counts as{" "}
-          <strong>superintelligence</strong> if it mentions AGI,
-          superintelligence, AI safety, AI alignment, AI doom or existential
-          risk; everything else matching the AI keyword list counts as{" "}
-          <strong>AI generally</strong>. A post mentioning both counts as
-          superintelligence, since that is the narrower signal. So this
-          measures which conversation someone is having — not which technology
-          actually exists.
-        </dd>
-      </div>
+      {rows.map(([term, body]) => (
+        <div key={term}>
+          <dt>{t(term)}</dt>
+          <dd>{t(body)}</dd>
+        </div>
+      ))}
     </dl>
   );
 }

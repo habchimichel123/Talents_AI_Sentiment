@@ -194,6 +194,8 @@ const en = {
   "gloss.si.body":
     "Also hypothetical, and a step beyond AGI: substantially better than the best humans at essentially everything, including improving itself. This is the term most tied to the safety and existential-risk conversation.",
   "gloss.split": "How this dashboard splits them",
+  "gloss.split.body":
+    "By keyword, nothing cleverer. A post counts as superintelligence if it mentions AGI, superintelligence, AI safety, AI alignment, AI doom or existential risk; everything else matching the AI keyword list counts as AI generally. A post mentioning both counts as superintelligence, since that is the narrower signal. So this measures which conversation someone is having — not which technology actually exists.",
 
   // --- footer ---
   "footer.collected": "posts collected",
@@ -360,6 +362,8 @@ const ar = {
   "gloss.si.body":
     "افتراضي أيضًا، وخطوة أبعد من الذكاء العام: أفضل بكثير من أمهر البشر في كل شيء تقريبًا، بما في ذلك تطوير نفسه. وهو المصطلح الأوثق صلة بحديث السلامة والخطر الوجودي.",
   "gloss.split": "كيف تفصل بينها هذه اللوحة",
+  "gloss.split.body":
+    "بالكلمات المفتاحية، لا أكثر. يُحتسب المنشور ضمن الذكاء الخارق إذا ذكر الذكاء العام أو الذكاء الخارق أو سلامة الذكاء الاصطناعي أو مخاطره أو الخطر الوجودي؛ وكل ما عداه مما يطابق قائمة الكلمات يُحتسب ضمن الذكاء الاصطناعي عمومًا. والمنشور الذي يذكر الاثنين يُحتسب ضمن الذكاء الخارق لأنه الإشارة الأضيق. فهذا يقيس أي حديث يخوضه الشخص، لا أي تقنية موجودة فعلًا.",
 
   "footer.collected": "منشور مجموع",
   "footer.last24": "في آخر ٢٤ ساعة",
