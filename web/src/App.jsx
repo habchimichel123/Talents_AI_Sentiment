@@ -222,7 +222,8 @@ export default function App() {
         shares: live.shares,
         postCount: live.post_count,
         intensity: live.avg_intensity,
-        window: "the last 24 hours",
+        windowKey: "hero.last24",
+        windowDate: null,
         stale: false,
       };
     }
@@ -234,10 +235,10 @@ export default function App() {
         shares: recent.shares,
         postCount: recent.post_count,
         intensity: null,
-        window: new Date(recent.t).toLocaleDateString(undefined, {
-          month: "long",
-          day: "numeric",
-        }),
+        windowKey: null,
+        // Formatted in the Artwork with the active locale; formatting it
+        // here would freeze it in whatever language was active at mount.
+        windowDate: recent.t,
         stale: true,
       };
     }
@@ -279,7 +280,8 @@ export default function App() {
         intensity={heroMood?.intensity}
         emojis={words.data?.emojis}
         dominant={heroDominant}
-        window={heroMood?.window}
+        windowKey={heroMood?.windowKey}
+        windowDate={heroMood?.windowDate}
         stale={heroMood?.stale}
         loading={now.loading && !now.data}
       />
@@ -491,7 +493,14 @@ export default function App() {
         )}
       </Card>
 
-      <Card title={t("panel.reality")} note={surveys.data?.note}>
+      <Card
+        title={t("panel.reality")}
+        note={
+          lang === "ar"
+            ? (surveys.data?.note_ar ?? surveys.data?.note)
+            : surveys.data?.note
+        }
+      >
         {surveys.loading ? (
           <p className="note">Loading…</p>
         ) : (

@@ -536,6 +536,11 @@ def reality_check() -> dict:
             """
         ).fetchall()
     return {
+        "note_ar": (
+            "أرقام الاستطلاعات مُدخلة يدويًا من تقارير منشورة، وهي تقيس "
+            "مجتمعات وأسئلة مختلفة عن هذه اللوحة. وجودها هنا للمراجعة لا "
+            "للمقارنة المباشرة."
+        ),
         "note": (
             "Survey figures are entered by hand from published reports and measure "
             "different populations and questions than this dashboard. They are here "

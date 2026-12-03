@@ -109,11 +109,20 @@ export function Artwork({
   intensity,
   emojis,
   dominant,
-  window: windowLabel,
+  windowKey,
+  windowDate,
   stale,
   loading,
 }) {
-  const { t, label } = useLang();
+  const { t, label, lang } = useLang();
+  const windowLabel = windowKey
+    ? t(windowKey)
+    : windowDate
+      ? new Date(windowDate).toLocaleDateString(lang, {
+          month: "long",
+          day: "numeric",
+        })
+      : null;
   const canvasRef = useRef(null);
   const state = useRef({ t: 0, strokes: 0, veil: 0, seeded: false });
   const [painting, setPainting] = useState(false);
