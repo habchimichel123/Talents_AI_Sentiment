@@ -87,6 +87,7 @@ const en = {
     "Attention, not approval: this counts people who looked, not what they felt.",
   "hero.leads": (share, n) => `leads at ${share} of ${n} posts`,
   "hero.intensity": (v) => ` · average intensity ${v}/5`,
+  "hero.intensityShort": (v) => `average intensity ${v}/5`,
   sample: "Sample",
 
   // --- tracks ---
@@ -262,6 +263,7 @@ const ar = {
     "انتباه لا موافقة: هذا يحصي من بحث، لا ما شعر به.",
   "hero.leads": (share, n) => `يتصدر بنسبة ${share} من ${n} منشور`,
   "hero.intensity": (v) => ` · متوسط الشدة ${v}/٥`,
+  "hero.intensityShort": (v) => `متوسط الشدة ${v}/٥`,
   sample: "العينة",
 
   "track.all": "كل الحديث عن الذكاء الاصطناعي",

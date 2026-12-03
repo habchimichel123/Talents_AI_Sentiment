@@ -151,18 +151,25 @@ export default function App() {
     [eventsInSeries],
   );
 
+  // `lang` is in the dependency list, not just the data: these build
+  // user-visible strings, so a memo keyed only on the payload keeps the old
+  // language's text after a switch. The map parameter is `row`, not `t`,
+  // because `t` is the translator here.
   const trackUnits = useMemo(
     () =>
-      (tracks.data?.tracks ?? []).map((t) => ({
-        key: t.track,
-        title: trackName(t.track),
-        post_count: t.post_count,
-        low_sample: t.low_sample,
-        shares: t.shares,
-        counts: t.counts,
-        subtitle: t.avg_intensity ? `average intensity ${t.avg_intensity}/5` : "",
+      (tracks.data?.tracks ?? []).map((row) => ({
+        key: row.track,
+        title: trackName(row.track),
+        post_count: row.post_count,
+        low_sample: row.low_sample,
+        shares: row.shares,
+        counts: row.counts,
+        subtitle: row.avg_intensity
+          ? t("hero.intensityShort", row.avg_intensity)
+          : "",
       })),
-    [tracks.data],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tracks.data, lang],
   );
 
   const sourceUnits = useMemo(
@@ -176,7 +183,7 @@ export default function App() {
         counts: s.counts,
         subtitle: lang === "ar" ? (s.label_ar || s.label) : s.label,
       })),
-    [sources.data],
+    [sources.data, lang],
   );
 
   // Remember the headline numbers per viewer, so the next visit can say what
