@@ -204,7 +204,9 @@ try {
     "StanceTable",
     r(P.StanceTable, { points: stance.points }),
     "<table",
-    "Posts",
+    // Not a column heading: those are translated now, so asserting English
+    // copy here would fail the build the moment a label is reworded.
+    "<tbody>",
   );
 
   // --- Panel 5 ------------------------------------------------------------

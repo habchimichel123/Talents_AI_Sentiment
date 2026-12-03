@@ -35,6 +35,7 @@ const en = {
   hideNumbers: "Hide numbers",
   dismiss: "Dismiss",
   posts: "posts",
+  day: "Day",
   sample: "Sample",
 
   // --- tracks ---
@@ -167,6 +168,7 @@ const ar = {
   hideNumbers: "أخفِ الأرقام",
   dismiss: "إخفاء",
   posts: "منشور",
+  day: "اليوم",
   sample: "العينة",
 
   "track.all": "كل الحديث عن الذكاء الاصطناعي",

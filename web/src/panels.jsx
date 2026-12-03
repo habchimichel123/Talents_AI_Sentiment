@@ -167,7 +167,7 @@ export function StanceTable({ points }) {
     <table className="dataview">
       <thead>
         <tr>
-          <th>{t("panel.series")}</th>
+          <th>{t("day")}</th>
           {STANCE_ORDER.map((s) => (
             <th key={s}>{label("stance", s)}</th>
           ))}
