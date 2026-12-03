@@ -54,7 +54,8 @@ def seeded_hour():
     """Insert a known, hand-countable set of posts for one hour, then clean up.
 
     Posts are tagged 'en' because the aggregator counts only the languages in
-    settings().aggregate_languages, and v1 is English-only.
+    settings().aggregate_languages. The language dimension itself is covered
+    in tests/test_language_dimension.py.
 
     Six posts, deliberately shaped:
       - 3 bluesky (one with TWO topics), 2 hackernews, 1 bluesky not about AI
@@ -116,16 +117,24 @@ def seeded_hour():
         c.execute("delete from hourly_mood where hour = %s", (HOUR,))
 
 
-def _row(source: str, track: str, topic: str):
+def _row(source: str, track: str, topic: str, language: str = "all"):
+    """One aggregate row.
+
+    `language` must be pinned. Since it became a dimension there are several
+    rows per (source, track, topic) - one per language plus the 'all'
+    rollup - and a query without it returns whichever the planner reaches
+    first. These tests seed English only, so every row holds the same
+    numbers and the omission would pass by luck rather than by being right.
+    """
     with conn() as c:
         return c.execute(
             """
             select post_count, emotion_counts, stance_counts, avg_intensity
             from hourly_mood
             where hour = %s and source = %s and track = %s and topic = %s
-              and rubric_version = %s
+              and language = %s and rubric_version = %s
             """,
-            (HOUR, source, track, topic, RUBRIC_VERSION),
+            (HOUR, source, track, topic, language, RUBRIC_VERSION),
         ).fetchone()
 
 

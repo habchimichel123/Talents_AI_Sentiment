@@ -14,7 +14,12 @@ from __future__ import annotations
 
 from common.config import EMOTIONS, STANCES, TOPICS
 
-RUBRIC_VERSION = "v1-haiku55-2026-11-29"
+# v2: adds disgust and existential_threat (the AI Sentiment Pulse taxonomy
+# needs both, and neither is reachable by relabelling v1), adds the
+# AI-written estimate, and opens the instrument to Arabic. Each of those
+# changes what a label MEANS, so the version moves rather than letting the
+# series splice two definitions together.
+RUBRIC_VERSION = "v2-haiku55-2026-12-03"
 
 SYSTEM_PROMPT = f"""\
 You classify short public posts about AI for a research dashboard. You are a \
@@ -41,6 +46,13 @@ FIELD: e (primary emotion) - exactly one of: {", ".join(EMOTIONS)}
   resignation  - weary acceptance, powerlessness, "nothing I can do", fatalism
   humor        - joking, memeing, sarcasm, absurdity as the dominant register
   neutral      - factual, informational, or no discernible feeling
+  disgust      - revulsion, distaste, "slop", contamination, something \
+unclean or degrading. Distinct from anger: anger wants someone blamed, \
+disgust wants distance from the thing itself.
+  existential_threat - the end or irreversible diminishment of humanity, \
+loss of human purpose or control, extinction, "we are cooked" said in \
+earnest. Reserve this for the civilisational register: ordinary job loss \
+is fear, and a joke about robot overlords is humor.
   Judge the register of the post, not whether the subject matter is scary. A \
 calm factual sentence about job losses is neutral, not fear.
   SARCASM MATTERS and is common here. "Oh great, another AI that can do my job, \
@@ -85,7 +97,20 @@ Exclude the AI product names themselves unless the post is specifically about \
 that product.
 
 FIELD: l (language) - the post's dominant language as a two-letter ISO 639-1 \
-code, lowercased ("en", "es", "ja"). Use "un" if genuinely unclear.
+code, lowercased ("en", "ar", "es", "ja"). Use "un" if genuinely unclear. \
+Arabic is in scope and is labelled "ar", including Gulf and other dialects \
+written in Arabic script. A post mixing Arabic and English takes whichever \
+language carries the opinion.
+
+FIELD: aiw (integer 1 to 5) - how much the post reads as AI-WRITTEN, which \
+is a different question from whether it is ABOUT AI.
+  1 clearly a person: typos, slang, specific personal detail, uneven rhythm
+  3 unsure, or too short to tell - the right answer for most posts
+  5 strongly machine-written: relentless parallel structure, "it is not X, \
+it is Y", listicle cadence, promotional smoothness with no specific detail
+  A guess from style alone, often wrong on any single post. Guess anyway: \
+it is read in aggregate, where the error averages out, and it is never \
+shown as a verdict on one person.
 
 Classify what is written, including posts you find wrong or distasteful. \
 Refusing to label a post would put a hole in the time series.\
@@ -116,8 +141,11 @@ _RESULT_SCHEMA = {
         "em": {"type": "array", "items": {"type": "string"}},
         "k": {"type": "array", "items": {"type": "string"}},
         "l": {"type": "string"},
+        # Style only. Named `aiw` rather than `ai_written` because every
+        # key here repeats once per post and output tokens cost 5x input.
+        "aiw": {"type": "integer", "enum": [1, 2, 3, 4, 5]},
     },
-    "required": ["i", "ai", "e", "e2", "t", "s", "n", "em", "k", "l"],
+    "required": ["i", "ai", "e", "e2", "t", "s", "n", "em", "k", "l", "aiw"],
     "additionalProperties": False,
 }
 

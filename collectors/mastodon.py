@@ -65,6 +65,10 @@ INSTANCES: tuple[str, ...] = (
 # aligned in spirit with common.keywords; the keyword gate still runs on the
 # text afterwards, so an off-topic tagged post is still dropped.
 TAGS: tuple[str, ...] = (
+    # Arabic hashtags first: they are rarer, and the per-request budget is
+    # split evenly, so putting them after the English ones would mean they
+    # are the first to be cut when the limit is reached.
+    "الذكاء_الاصطناعي",
     "ai",
     "artificialintelligence",
     "chatgpt",
@@ -84,12 +88,12 @@ MAX_PER_REQUEST = 40  # Mastodon caps tag timelines at 40
 # AI rarely needs more than a handful of tags.
 MAX_TAGS = 6
 
-# The aggregator only reports English, so a post DECLARED as another language
-# is spend with no possible effect on any number the dashboard shows. Posts
-# with no declared language are kept, because the classifier detects and
-# backfills it - dropping those would silently lose English posts from
-# clients that do not set the field.
-LANGUAGE = "en"
+# Languages the aggregator reports. A post DECLARED as something else is
+# spend with no possible effect on any published number, so it is dropped at
+# collection. Posts with no declared language are kept, because the
+# classifier detects and backfills it - dropping those would silently lose
+# posts from clients that do not set the field.
+LANGUAGES = ("en", "ar")
 
 _TAG_RE = re.compile(r"<[^>]+>")
 
@@ -138,7 +142,7 @@ def parse_timeline(payload: object, since: dt.datetime) -> list[CollectedPost]:
         if created is None or created < since:
             continue
         language = status.get("language") or None
-        if language and not language.startswith(LANGUAGE):
+        if language and not any(language.startswith(x) for x in LANGUAGES):
             continue
         tags = status.get("tags")
         if isinstance(tags, list) and len(tags) > MAX_TAGS:

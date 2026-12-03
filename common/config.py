@@ -50,7 +50,9 @@ class Settings:
     # widening this and re-running the aggregator backfills the new language
     # over any history whose posts are still classified.
     # Posts whose language is unknown are excluded rather than assumed English.
-    aggregate_languages: tuple[str, ...] = ("en",)
+    # Both are reported, and kept apart rather than averaged: see the
+    # `language` dimension added in migration 004.
+    aggregate_languages: tuple[str, ...] = ("en", "ar")
 
     # Posts whose text is older than this have `text` nulled. Aggregates survive.
     text_retention_days: int = 30
@@ -140,6 +142,12 @@ EMOTIONS: tuple[str, ...] = (
     "resignation",
     "humor",
     "neutral",
+    # Added in rubric v2 to match the AI Sentiment Pulse taxonomy, which
+    # treats these as distinct from anger and fear rather than shades of
+    # them. They are not reachable by relabelling the five above, which is
+    # why the rubric version had to change rather than the display only.
+    "disgust",
+    "existential_threat",
 )
 
 TOPICS: tuple[str, ...] = (
@@ -186,6 +194,11 @@ SOURCES: tuple[str, ...] = (
 #     carries a visible label and a table view is available.
 #   - dark mode: anger/neutral sit in the 6-8 CVD band, legal only with
 #     secondary encoding - hence the direct labels and 2px segment gaps.
+# Stack order is a PALETTE decision, not an alphabetical one: the validator
+# checks adjacent pairs, so the order is what makes neighbouring segments
+# tellable apart. Verified in both themes with the dataviz validator -
+# "existential_threat" sits between humor and disgust because olive next to
+# yellow failed the colourblind separation check in dark mode (3.3 deltaE).
 EMOTION_STACK_ORDER: tuple[str, ...] = (
     "fear",
     "excitement",
@@ -194,6 +207,8 @@ EMOTION_STACK_ORDER: tuple[str, ...] = (
     "trust",
     "resignation",
     "humor",
+    "existential_threat",
+    "disgust",
 )
 
 EMOTION_COLORS: dict[str, str] = {
@@ -204,6 +219,8 @@ EMOTION_COLORS: dict[str, str] = {
     "trust": "#257de0",
     "resignation": "#ee7fac",
     "humor": "#f2a600",
+    "existential_threat": "#9b3d7a",
+    "disgust": "#7d8a3c",
 }
 
 EMOTION_COLORS_DARK: dict[str, str] = {
@@ -214,6 +231,55 @@ EMOTION_COLORS_DARK: dict[str, str] = {
     "trust": "#338ced",
     "resignation": "#e24d8b",
     "humor": "#d28e05",
+    "existential_threat": "#b25596",
+    "disgust": "#96a243",
+}
+
+# The AI Sentiment Pulse identity: five emotions, each with its own visual
+# behaviour in the artwork. Our rubric records nine, because collapsing to
+# five at classification time would throw away distinctions we cannot get
+# back - anger and resignation are not the same thing, and a year of history
+# that conflated them could never be separated again.
+#
+# So nine are STORED and five are SHOWN, and this is the mapping. It is
+# deliberately lossy in one direction only: every one of the nine has exactly
+# one home, so the five shares always sum to the whole and nothing is
+# silently dropped.
+PULSE_EMOTIONS: tuple[str, ...] = (
+    "excitement",
+    "anxiety",
+    "disgust",
+    "existential_threat",
+    "indifference",
+)
+
+PULSE_FROM_EMOTION: dict[str, str] = {
+    "excitement": "excitement",
+    # Trust reads as a positive orientation toward AI, which is the pole
+    # "excitement" occupies in the five-emotion scheme.
+    "trust": "excitement",
+    "fear": "anxiety",
+    "anger": "disgust",
+    "disgust": "disgust",
+    "existential_threat": "existential_threat",
+    "neutral": "indifference",
+    "resignation": "indifference",
+    "humor": "indifference",
+}
+
+# Each Pulse emotion's behaviour in the artwork, as described in the shared
+# prototype. Held here rather than in the frontend so the API can serve it
+# and the two cannot drift.
+PULSE_BEHAVIOUR: dict[str, dict[str, str]] = {
+    "excitement": {"motion": "rise", "label_en": "Excitement", "label_ar": "حماس"},
+    "anxiety": {"motion": "tremble", "label_en": "Anxiety", "label_ar": "قلق"},
+    "disgust": {"motion": "crack", "label_en": "Disgust", "label_ar": "اشمئزاز"},
+    "existential_threat": {
+        "motion": "void",
+        "label_en": "Existential threat",
+        "label_ar": "التهديد الوجودي",
+    },
+    "indifference": {"motion": "drift", "label_en": "Indifference", "label_ar": "اللامبالاة"},
 }
 
 # How each platform's audience is skewed. Shown next to every per-source chart,

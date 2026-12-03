@@ -100,6 +100,13 @@ def _coerce(result: dict) -> dict | None:
     emojis = [str(e)[:8] for e in (result.get("em") or [])][:12]
     keywords = [str(k).lower()[:40] for k in (result.get("k") or []) if str(k).strip()][:5]
     lang = (str(result.get("l") or "un")[:2] or "un").lower()
+    # Nullable on purpose: a v1 row has no estimate, and coercing a missing
+    # value to 3 ("unsure") would be indistinguishable from the model
+    # actually saying "unsure" about 2,500 posts it never read.
+    try:
+        ai_written = max(1, min(5, int(result["aiw"])))
+    except (KeyError, TypeError, ValueError):
+        ai_written = None
 
     return {
         "is_about_ai": bool(result.get("ai")),
@@ -111,6 +118,7 @@ def _coerce(result: dict) -> dict | None:
         "emojis": emojis,
         "keywords": keywords,
         "language": lang,
+        "ai_written": ai_written,
     }
 
 
@@ -123,8 +131,8 @@ def _save(rows: list[tuple]) -> int:
             """
             insert into classifications
                 (post_id, rubric_version, is_about_ai, emotion, emotion_2,
-                 topics, stance, intensity, emojis, keywords)
-            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 topics, stance, intensity, emojis, keywords, ai_written)
+            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             on conflict (post_id, rubric_version) do nothing
             """,
             rows,
@@ -211,6 +219,7 @@ def classify_batch(client: anthropic.Anthropic, posts: list[dict]) -> tuple[int,
                 clean["intensity"],
                 clean["emojis"],
                 clean["keywords"],
+                clean["ai_written"],
             )
         )
         langs.append((clean["language"], post_id))

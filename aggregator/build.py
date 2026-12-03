@@ -56,9 +56,11 @@ def _build_sql() -> str:
             date_trunc('hour', p.created_at) as hour,
             p.source,
             p.track,
+            coalesce(p.language, 'un') as language,
             c.emotion,
             c.stance,
             c.intensity,
+            c.ai_written,
             c.topics,
             c.emojis,
             c.keywords
@@ -66,108 +68,134 @@ def _build_sql() -> str:
         join classifications c
           on c.post_id = p.id and c.rubric_version = %(rv)s
         where c.is_about_ai
-          -- v1 is scoped to English. Collectors are language-agnostic, so the
-          -- filter lives here: widening settings().aggregate_languages and
-          -- re-running backfills the new language over existing history.
+          -- Which languages are reported at all. Collectors are
+          -- language-agnostic, so the gate lives here: widening
+          -- settings().aggregate_languages and re-running backfills the new
+          -- language over existing history.
           and coalesce(p.language, 'un') = any(%(langs)s)
           and p.created_at >= %(since)s
           and p.created_at <  %(until)s
     ),
     -- Topic rows, then a single topic='all' row per post (no double counting).
     expanded as (
-        select hour, source, track, t as topic, id, emotion, stance,
-               intensity, emojis, keywords
+        select hour, source, track, language, t as topic, id, emotion, stance,
+               intensity, ai_written, emojis, keywords
         from eligible, unnest(topics) as t
         union all
-        select hour, source, track, 'all' as topic, id, emotion, stance,
-               intensity, emojis, keywords
+        select hour, source, track, language, 'all' as topic, id, emotion,
+               stance, intensity, ai_written, emojis, keywords
         from eligible
     ),
-    -- Source and track rollups. Safe to cross-union: each post has exactly one.
+    -- Source, track and language rollups. Safe to cross-union: each post has
+    -- exactly one of each, so a post lands in each combination once.
+    --
+    -- Language is a DIMENSION rather than a filter because averaging Arabic
+    -- and English into one number would make "the mood" move whenever the
+    -- mix of languages moved - a fact about what we collected, not about how
+    -- anyone feels. The 'all' rollup is still stored, for the panels that
+    -- genuinely want everything at once.
     dims as (
-        select hour, source, track, topic, id, emotion, stance,
-               intensity, emojis, keywords from expanded
+        select hour, source, track, language, topic, id, emotion, stance,
+               intensity, ai_written, emojis, keywords from expanded
         union all
-        select hour, 'all', track, topic, id, emotion, stance,
-               intensity, emojis, keywords from expanded
+        select hour, 'all', track, language, topic, id, emotion, stance,
+               intensity, ai_written, emojis, keywords from expanded
         union all
-        select hour, source, 'all', topic, id, emotion, stance,
-               intensity, emojis, keywords from expanded
+        select hour, source, 'all', language, topic, id, emotion, stance,
+               intensity, ai_written, emojis, keywords from expanded
         union all
-        select hour, 'all', 'all', topic, id, emotion, stance,
-               intensity, emojis, keywords from expanded
+        select hour, 'all', 'all', language, topic, id, emotion, stance,
+               intensity, ai_written, emojis, keywords from expanded
+        union all
+        select hour, source, track, 'all', topic, id, emotion, stance,
+               intensity, ai_written, emojis, keywords from expanded
+        union all
+        select hour, 'all', track, 'all', topic, id, emotion, stance,
+               intensity, ai_written, emojis, keywords from expanded
+        union all
+        select hour, source, 'all', 'all', topic, id, emotion, stance,
+               intensity, ai_written, emojis, keywords from expanded
+        union all
+        select hour, 'all', 'all', 'all', topic, id, emotion, stance,
+               intensity, ai_written, emojis, keywords from expanded
     ),
     agg as (
         select
-            hour, source, track, topic,
+            hour, source, track, language, topic,
             count(*)::int                as post_count,
             avg(intensity)::real         as avg_intensity,
+            -- avg() skips NULLs, which is what we want: v1 rows carry no
+            -- estimate and must not be counted as a middling one.
+            avg(ai_written)::real        as avg_ai_written,
             {emotion_counts}             as emotion_counts,
             {stance_counts}              as stance_counts
         from dims
-        group by hour, source, track, topic
+        group by hour, source, track, language, topic
     ),
     emoji_ranked as (
-        select hour, source, track, topic, e, n,
+        select hour, source, track, language, topic, e, n,
                row_number() over (
-                   partition by hour, source, track, topic
+                   partition by hour, source, track, language, topic
                    order by n desc, e
                ) as rn
         from (
-            select hour, source, track, topic, e, count(*)::int as n
+            select hour, source, track, language, topic, e, count(*)::int as n
             from dims, unnest(emojis) as e
             where e <> ''
-            group by hour, source, track, topic, e
+            group by hour, source, track, language, topic, e
         ) s
     ),
     emoji_top as (
-        select hour, source, track, topic,
+        select hour, source, track, language, topic,
                jsonb_agg(jsonb_build_object('e', e, 'n', n) order by n desc, e)
                    as top_emojis
         from emoji_ranked
         where rn <= {TOP_N_EMOJIS}
-        group by hour, source, track, topic
+        group by hour, source, track, language, topic
     ),
     kw_ranked as (
-        select hour, source, track, topic, k, n,
+        select hour, source, track, language, topic, k, n,
                row_number() over (
-                   partition by hour, source, track, topic
+                   partition by hour, source, track, language, topic
                    order by n desc, k
                ) as rn
         from (
-            select hour, source, track, topic, k, count(*)::int as n
+            select hour, source, track, language, topic, k, count(*)::int as n
             from dims, unnest(keywords) as k
             where k <> ''
-            group by hour, source, track, topic, k
+            group by hour, source, track, language, topic, k
         ) s
     ),
     kw_top as (
-        select hour, source, track, topic,
+        select hour, source, track, language, topic,
                jsonb_agg(jsonb_build_object('k', k, 'n', n) order by n desc, k)
                    as top_keywords
         from kw_ranked
         where rn <= {TOP_N_KEYWORDS}
-        group by hour, source, track, topic
+        group by hour, source, track, language, topic
     )
     insert into hourly_mood (
-        hour, source, track, topic, post_count, emotion_counts, stance_counts,
-        avg_intensity, top_emojis, top_keywords, rubric_version, built_at
+        hour, source, track, topic, language, post_count, emotion_counts,
+        stance_counts, avg_intensity, avg_ai_written, top_emojis,
+        top_keywords, rubric_version, built_at
     )
     select
-        a.hour, a.source, a.track, a.topic, a.post_count,
-        a.emotion_counts, a.stance_counts, a.avg_intensity,
+        a.hour, a.source, a.track, a.topic, a.language, a.post_count,
+        a.emotion_counts, a.stance_counts, a.avg_intensity, a.avg_ai_written,
         coalesce(e.top_emojis, '[]'::jsonb),
         coalesce(k.top_keywords, '[]'::jsonb),
         %(rv)s,
         now()
     from agg a
-    left join emoji_top e using (hour, source, track, topic)
-    left join kw_top    k using (hour, source, track, topic)
-    on conflict (hour, source, track, topic, rubric_version) do update set
+    left join emoji_top e using (hour, source, track, language, topic)
+    left join kw_top    k using (hour, source, track, language, topic)
+    on conflict (hour, source, track, topic, language, rubric_version)
+    do update set
         post_count     = excluded.post_count,
         emotion_counts = excluded.emotion_counts,
         stance_counts  = excluded.stance_counts,
         avg_intensity  = excluded.avg_intensity,
+        avg_ai_written = excluded.avg_ai_written,
         top_emojis     = excluded.top_emojis,
         top_keywords   = excluded.top_keywords,
         built_at       = now()
