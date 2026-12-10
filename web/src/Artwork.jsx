@@ -432,7 +432,7 @@ export function Artwork({
             <>
               {stale ? t("hero.mostRecently") : t("hero.rightNow")}{" "}
               {t("hero.readsMostly")}{" "}
-              <strong>{label("emotion", dominant)}</strong>.
+              <strong>{label("pulse", dominant)}</strong>.
             </>
           ) : loading ? (
             t("hero.reading")

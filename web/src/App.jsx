@@ -4,7 +4,7 @@ import { Artwork } from "./Artwork.jsx";
 import { CountUp, LiveBar, SinceLastVisit, useLiveManifest } from "./LiveBar.jsx";
 import { emotionNowInsight } from "./insights.js";
 import { LangToggle, useLang } from "./lang.jsx";
-import { setPulseMapping } from "./pulse.js";
+import { pulseShares, setPulseMapping } from "./pulse.js";
 import { changesSince, readLastSeen, writeLastSeen } from "./live.js";
 import {
   DataTable,
@@ -259,9 +259,14 @@ export default function App() {
     return null;
   }, [now.data, series.data]);
 
+  // The hero names the FIVE-way group, not the nine-way emotion, because the
+  // legend and the painting directly beneath it are both five-way. Naming
+  // the nine-way winner put "mostly Fear" above a key reading "Anxiety
+  // 100%" - two names for one thing, a foot apart.
   const heroDominant = useMemo(() => {
     if (!heroMood?.shares) return null;
-    const entries = Object.entries(heroMood.shares).filter(([, v]) => v > 0);
+    const five = pulseShares(heroMood.shares);
+    const entries = Object.entries(five).filter(([, v]) => v > 0);
     if (!entries.length) return null;
     return entries.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
   }, [heroMood]);
