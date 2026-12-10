@@ -27,6 +27,9 @@ from common.config import (
     EMOTION_STACK_ORDER,
     EMOTIONS,
     EXPECTED_UPDATE_HOURS,
+    PULSE_BEHAVIOUR,
+    PULSE_EMOTIONS,
+    PULSE_FROM_EMOTION,
     SOURCE_LABELS,
     SOURCE_LABELS_AR,
     SOURCES,
@@ -185,6 +188,13 @@ def meta() -> dict:
         # one, so the page cannot promise an update rate the pipeline does
         # not deliver.
         "expected_update_hours": EXPECTED_UPDATE_HOURS,
+        # The five-emotion view the artwork paints. Served rather than
+        # duplicated in the frontend so the picture and the stored taxonomy
+        # cannot drift apart: if an emotion is added and left out of the
+        # mapping here, the UI's own copy would silently drop it.
+        "pulse_emotions": list(PULSE_EMOTIONS),
+        "pulse_from_emotion": PULSE_FROM_EMOTION,
+        "pulse_behaviour": PULSE_BEHAVIOUR,
         "rubric_version": RUBRIC_VERSION,
         "latest_hour": latest_hour["h"].isoformat() if latest_hour["h"] else None,
         "history_from": (

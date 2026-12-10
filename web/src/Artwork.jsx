@@ -25,6 +25,12 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { animate, emotionColor, pct } from "./api.js";
+import {
+  PULSE_ORDER,
+  pulseColourKey,
+  pulseOf,
+  pulseShares,
+} from "./pulse.js";
 import { useLang } from "./lang.jsx";
 
 /* Deterministic value noise. A real flow field needs smooth 2D noise and
@@ -169,23 +175,107 @@ export function Artwork({
       if (!emotion) return;
       const colour = emotionColor(emotion);
       const alpha = intensityToAlpha(inten);
+      // Nine emotions are stored; five behaviours are painted. The stroke
+      // keeps the nine-way COLOUR, so the canvas still carries the full mix,
+      // and takes its MOTION from the five-way grouping - which is the part
+      // the shared prototype specifies.
+      const behaviour = pulseOf(emotion);
 
+      const drift = state.current.t * 0.00006;
+      const cx = w / 2;
+      const cy = h / 2;
       let x = Math.random() * w;
       let y = Math.random() * h;
-      const steps = 26 + Math.floor(Math.random() * 60);
-      const scale = 0.0016;
-      const drift = state.current.t * 0.00006;
+      let steps = 26 + Math.floor(Math.random() * 60);
+      let width = 1 + Math.random() * 4.2;
+      let step = 3.5;
+
+      // Each behaviour is a different way of choosing the next point, so the
+      // emotion is legible from the SHAPE even where two colours are close.
+      let advance;
+      switch (behaviour) {
+        case "excitement":
+          // Rising sparks: short, fast, upward, barely deflected.
+          steps = 14 + Math.floor(Math.random() * 18);
+          width = 0.8 + Math.random() * 1.8;
+          step = 5;
+          y = h * (0.55 + Math.random() * 0.45);
+          advance = (i) => {
+            const wobble = (noise2(x * 0.01, state.current.t * 0.0004) - 0.5) * 1.6;
+            return [wobble * step, -step * (1 + i * 0.05)];
+          };
+          break;
+
+        case "anxiety": {
+          // A tremble that pushes outward: the further from centre, the
+          // stronger the pull, so anxiety collects at the edges.
+          width = 0.6 + Math.random() * 1.4;
+          step = 2.2;
+          const ax = x - cx;
+          const ay = y - cy;
+          const len = Math.hypot(ax, ay) || 1;
+          advance = () => [
+            (ax / len) * step + (Math.random() - 0.5) * 5,
+            (ay / len) * step + (Math.random() - 0.5) * 5,
+          ];
+          break;
+        }
+
+        case "disgust": {
+          // A crack: one jagged line that holds its direction, with sharp
+          // deflections rather than curves.
+          steps = 18 + Math.floor(Math.random() * 30);
+          width = 0.8 + Math.random() * 2.4;
+          step = 7;
+          let angle = Math.random() * Math.PI * 2;
+          advance = (i) => {
+            if (i % 5 === 0) angle += (Math.random() - 0.5) * 1.5;
+            return [Math.cos(angle) * step, Math.sin(angle) * step];
+          };
+          break;
+        }
+
+        case "existential_threat": {
+          // A void at the centre: strokes start out near the edge and are
+          // drawn inward, stopping short of the middle, so an empty disc
+          // grows as this share grows.
+          const angle0 = Math.random() * Math.PI * 2;
+          const radius = Math.min(w, h) * (0.3 + Math.random() * 0.25);
+          x = cx + Math.cos(angle0) * radius;
+          y = cy + Math.sin(angle0) * radius;
+          width = 1.5 + Math.random() * 3.5;
+          step = 3;
+          steps = 40;
+          advance = () => {
+            const dx = cx - x;
+            const dy = cy - y;
+            const len = Math.hypot(dx, dy) || 1;
+            // Stop before the centre - the hole is the point.
+            if (len < Math.min(w, h) * 0.12) return null;
+            return [(dx / len) * step, (dy / len) * step];
+          };
+          break;
+        }
+
+        default:
+          // Indifference, and the fallback: the original calm flow field.
+          advance = () => {
+            const angle = noise2(x * 0.0016, y * 0.0016 + drift) * Math.PI * 4;
+            return [Math.cos(angle) * step, Math.sin(angle) * step];
+          };
+      }
 
       ctx.strokeStyle = colour;
       ctx.globalAlpha = alpha;
-      ctx.lineWidth = 1 + Math.random() * 4.2;
+      ctx.lineWidth = width;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(x, y);
       for (let i = 0; i < steps; i++) {
-        const angle = noise2(x * scale, y * scale + drift) * Math.PI * 4;
-        x += Math.cos(angle) * 3.5;
-        y += Math.sin(angle) * 3.5;
+        const next = advance(i);
+        if (!next) break;
+        x += next[0];
+        y += next[1];
         if (x < 0 || x > w || y < 0 || y > h) break;
         ctx.lineTo(x, y);
       }
@@ -319,14 +409,16 @@ export function Artwork({
     };
   }, []);
 
-  const legend = useMemo(
-    () =>
-      (order ?? [])
-        .map((e) => ({ emotion: e, share: shares?.[e] ?? 0 }))
-        .filter((x) => x.share > 0)
-        .sort((a, b) => b.share - a.share),
-    [order, shares],
-  );
+  // The legend names the FIVE the canvas behaves as, not the nine it
+  // colours by. Nine entries under a painting is a key nobody reads, and
+  // the five are what the shapes correspond to. The nine stay on the panels
+  // below, where the extra resolution is the point.
+  const legend = useMemo(() => {
+    const five = pulseShares(shares);
+    return PULSE_ORDER.map((e) => ({ emotion: e, share: five[e] ?? 0 }))
+      .filter((x) => x.share > 0)
+      .sort((a, b) => b.share - a.share);
+  }, [shares]);
 
   return (
     <section className="hero-art">
@@ -365,9 +457,9 @@ export function Artwork({
               <span className="key" key={emotion}>
                 <span
                   className="swatch"
-                  style={{ background: emotionColor(emotion) }}
+                  style={{ background: emotionColor(pulseColourKey(emotion)) }}
                 />
-                {label("emotion", emotion)} {pct(share)}
+                {label("pulse", emotion)} {pct(share)}
               </span>
             ))}
           </div>

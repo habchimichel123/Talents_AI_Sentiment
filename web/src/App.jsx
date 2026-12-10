@@ -4,6 +4,7 @@ import { Artwork } from "./Artwork.jsx";
 import { CountUp, LiveBar, SinceLastVisit, useLiveManifest } from "./LiveBar.jsx";
 import { emotionNowInsight } from "./insights.js";
 import { LangToggle, useLang } from "./lang.jsx";
+import { setPulseMapping } from "./pulse.js";
 import { changesSince, readLastSeen, writeLastSeen } from "./live.js";
 import {
   DataTable,
@@ -112,6 +113,12 @@ export default function App() {
     lang === "ar"
       ? (meta.data?.scope_statement_ar ?? meta.data?.scope_statement)
       : meta.data?.scope_statement;
+
+  // Adopt the server's mapping as soon as meta lands, so the artwork and the
+  // stored taxonomy cannot drift. Until then pulse.js uses its own copy.
+  useEffect(() => {
+    setPulseMapping(meta.data?.pulse_from_emotion);
+  }, [meta.data]);
 
   const order = useMemo(
     () =>
